@@ -27,7 +27,13 @@ const logos = {
 };
 export function logo(l) {
   if (Object.hasOwn(logos, l.icon)) return logos[l.icon];
-  return `<img alt="" src="${l.icon ? "/logos/" + esc(l.icon) + ".svg" : "https://www.google.com/s2/favicons?sz=64&amp;domain=" + esc(new URL(l.url).hostname)}">`;
+  if (!l.icon)
+    return l.name
+      ? '<strong aria-hidden="true">' +
+          esc(l.name.slice(0, 2).toUpperCase()) +
+          "</strong>"
+      : xLogo;
+  return `<img alt="" src="/logos/${esc(l.icon)}.svg">`;
 }
 export const labels = {
   quick: "Acesso rápido",

@@ -902,3 +902,8 @@ time {
 .trend > div {
   min-width: 96px;
 }
+.shortcuts strong {
+  color: #116849;
+  font-size: 13px;
+  font-weight: 720;
+}
