@@ -57,10 +57,30 @@ export function panel(k, body, extra = "") {
   const edit = k === "tasks" ? "lists" : k;
   return `<section class="panel" id="${k}"><div class="heading"><h2>${k === "videos" ? youtube : k === "posts" ? xLogo : icon(symbols[k])}${labels[k]}</h2>${extra}${button('data-edit="' + edit + '"', "Gerenciar " + labels[edit].toLowerCase(), k === "tasks" ? "list-plus" : "ellipsis")}</div><div class="body">${body}</div></section>`;
 }
+function studyIcon(l) {
+  const host = new URL(l.url).hostname;
+  const designs = [
+    ["ulife.com.br", "book-open", "#b51c91"],
+    ["unifacs.br", "book-open", "#b51c91"],
+    ["formacao.dev", "code-xml", "#6236c6"],
+    ["datascienceacademy.com.br", "network", "#156aa7"],
+    ["branas.io", "layers", "#425ad0"],
+    ["curso.dev", "square-terminal", "#172e31"],
+    ["itsdnc.com.br", "asterisk", "#2657f2"],
+    ["escoladnc.com.br", "asterisk", "#2657f2"],
+    ["udemy.com", "graduation-cap", "#a435f0"],
+  ];
+  const design = designs.find(
+    ([domain]) => host === domain || host.endsWith("." + domain),
+  );
+  return design
+    ? `<span style="background:color-mix(in srgb, ${design[2]} 9%, white);color:${design[2]}">${icon(design[1])}</span>`
+    : `<span>${logo(l)}</span>`;
+}
 export function shortcuts(k, state) {
   return panel(
     k,
-    `<div class="shortcuts">${state[k].map((l) => link(l.url, `<span>${logo(l)}</span>${esc(l.name)}${k === "study" ? icon("arrow-up-right") : ""}`)).join("")}${!state[k].length ? '<button data-edit="' + k + '">+ Adicionar</button>' : ""}</div>`,
+    `<div class="shortcuts">${state[k].map((l) => link(l.url, `${k === "study" ? studyIcon(l) : `<span>${logo(l)}</span>`}${esc(l.name)}`)).join("")}${!state[k].length ? '<button data-edit="' + k + '">+ Adicionar</button>' : ""}</div>`,
   );
 }
 const names = {
@@ -104,34 +124,39 @@ export function market(rows) {
       : '<button data-edit="stocks">Gerenciar ativos</button>')
   );
 }
-export function videos(rows, more) {
+export function videos(rows, more, now = Date.now()) {
+  if (!rows.length)
+    return '<button data-edit="videos">Adicionar canal</button>';
+  const groups = rows.map(
+    (r) =>
+      r.items?.filter(
+        (v) => v.published >= now - 15 * 86400000 && v.published <= now,
+      ) ?? [],
+  );
+  const items = groups
+    .flatMap((group) => (more ? group : group.slice(0, 1)))
+    .sort((a, b) => b.published - a.published);
+  const failed = rows.filter((r) => !r.items).map((r) => esc(r.channel));
   return (
-    (more ? [0, 1, 2, 3, 4] : [0])
-      .flatMap((i) =>
-        rows.map(({ channel, items }) => {
-          const v = items?.[i];
-          if (!v)
-            return i
-              ? ""
-              : link(
-                  "https://www.youtube.com/" +
-                    (channel.startsWith("@") ? "" : "channel/") +
-                    channel +
-                    "/videos",
-                  esc(channel) + " · Abrir canal ↗",
-                  "row",
-                );
-          return link(
-            "https://www.youtube.com/watch?v=" + encodeURIComponent(v.id),
-            `<img alt="" src="https://i.ytimg.com/vi/${encodeURIComponent(v.id)}/mqdefault.jpg"><div><b>${esc(v.title)}</b><small>${esc(v.author || channel.slice(1))} · ${esc(v.age)}</small></div>`,
-            "video",
-          );
-        }),
+    '<small class="period">Últimos 15 dias</small>' +
+    items
+      .map((v) =>
+        link(
+          "https://www.youtube.com/watch?v=" + encodeURIComponent(v.id),
+          `<img alt="" src="https://i.ytimg.com/vi/${encodeURIComponent(v.id)}/mqdefault.jpg"><div><b>${esc(v.title)}</b><small>${esc(v.author)} · ${new Date(v.published).toLocaleDateString("pt-BR")}</small></div>`,
+          "video",
+        ),
       )
       .join("") +
-    (rows.length
+    (!items.length && failed.length < rows.length
+      ? "<p>Nenhum vídeo recente.</p>"
+      : "") +
+    (failed.length
+      ? "<small>Não foi possível consultar " + failed.join(", ") + ".</small>"
+      : "") +
+    (groups.some((g) => g.length > 1)
       ? `<button id="more">${more ? "Mostrar menos" : "Mais vídeos"} ${icon(more ? "chevron-up" : "chevron-down")}</button>`
-      : '<button data-edit="videos">Adicionar canal</button>')
+      : "")
   );
 }
 export function posts(data, state) {

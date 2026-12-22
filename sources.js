@@ -43,60 +43,43 @@ async function quote(symbol) {
   }
   throw Error("Cotação indisponível");
 }
-export function parseVideos(html) {
-  const raw = html.match(/var ytInitialData = (.+?);<\/script>/)?.[1];
-  const data = JSON.parse(raw);
-  const tab = data.contents.twoColumnBrowseResultsRenderer.tabs.find(
-    (t) => t.tabRenderer?.selected,
+export function parseVideos(xml) {
+  const feed = new XMLParser({ parseTagValue: false }).parse(xml).feed;
+  if (!feed) throw Error("Feed indisponível");
+  return [feed.entry ?? []]
+    .flat()
+    .map((v) => ({
+      id: v["yt:videoId"],
+      title: v.title,
+      author: v.author?.name,
+      published: Date.parse(v.published),
+    }))
+    .filter(
+      (v) =>
+        v.title && /^[\w-]{11}$/.test(v.id) && Number.isFinite(v.published),
+    );
+}
+export function recentVideos(items, now = Date.now()) {
+  return (
+    items
+      ?.filter((v) => v.published <= now && v.published >= now - 15 * 86400000)
+      .sort((a, b) => b.published - a.published)
+      .slice(0, 5) ?? null
   );
-  const cards = tab.tabRenderer.content.richGridRenderer.contents;
-  return cards
-    .map((c) => {
-      const item = c.richItemRenderer?.content;
-      const lock = item?.lockupViewModel;
-      const meta = lock?.metadata?.lockupMetadataViewModel;
-      const classic = item?.videoRenderer;
-      return {
-        id: lock?.contentId || classic?.videoId,
-        title: meta?.title?.content || classic?.title?.runs?.[0]?.text,
-        age:
-          meta?.metadata?.contentMetadataViewModel?.metadataRows?.[0]?.metadataParts?.at(
-            -1,
-          )?.text?.content || classic?.publishedTimeText?.simpleText,
-      };
-    })
-    .filter((i) => i.title && /^[\w-]{11}$/.test(i.id))
-    .slice(0, 5);
 }
 async function videos(channel) {
-  if (channel.startsWith("UC")) {
-    try {
-      const xml = await (
-        await request(
-          "https://www.youtube.com/feeds/videos.xml?channel_id=" + channel,
-        )
-      ).text();
-      const rows = new XMLParser().parse(xml).feed.entry;
-      if (rows)
-        return [rows]
-          .flat()
-          .slice(0, 5)
-          .map((v) => ({
-            id: v["yt:videoId"],
-            title: v.title,
-            age: v.published.slice(0, 10),
-            author: v.author.name,
-          }));
-    } catch {}
+  let id = channel;
+  if (channel.startsWith("@")) {
+    const page = await (
+      await request("https://www.youtube.com/" + channel + "/videos")
+    ).text();
+    id = page.match(/"externalId":"(UC[\w-]{22})"/)?.[1];
+    if (!id) throw Error("Canal indisponível");
   }
-  const page =
-    "https://www.youtube.com/" +
-    (channel.startsWith("@") ? "" : "channel/") +
-    channel +
-    "/videos";
-  return parseVideos(
-    await (await request(page, { "Accept-Language": "pt-BR" })).text(),
-  );
+  const xml = await (
+    await request("https://www.youtube.com/feeds/videos.xml?channel_id=" + id)
+  ).text();
+  return parseVideos(xml);
 }
 async function posts(profile, token) {
   const get = async (path) =>
@@ -125,7 +108,9 @@ export async function feed(type, s, token = process.env.X_BEARER_TOKEN) {
     return Promise.all(
       s.channels.map(async (channel) => ({
         channel,
-        items: await cached("yt:" + channel, 900, () => videos(channel)),
+        items: recentVideos(
+          await cached("yt:" + channel, 900, () => videos(channel)),
+        ),
       })),
     );
   if (!token) return { enabled: false };
