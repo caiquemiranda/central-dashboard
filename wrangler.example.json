@@ -15,5 +15,8 @@
       "database_name": "central-dashboard",
       "database_id": "ID_DO_D1"
     }
-  ]
+  ],
+  "triggers": {
+    "crons": ["0 22 * * *"]
+  }
 }

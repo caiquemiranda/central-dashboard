@@ -1,3 +1,4 @@
+import { calculate, due } from "./portfolio.js";
 import { createServer } from "node:http";
 import {
   copyFileSync,
@@ -26,6 +27,29 @@ let db = existsSync(path)
   ? JSON.parse(readFileSync(path, "utf8"))
   : { revision: 0, state: initial };
 if (!valid(db.state)) throw Error("Dados inválidos. Confira o backup.");
+const snapshotPath = join(DATA_DIR, "portfolio.json");
+let snapshot = existsSync(snapshotPath)
+  ? JSON.parse(readFileSync(snapshotPath, "utf8"))
+  : null;
+let updating;
+async function portfolioSnapshot(p) {
+  if (!due(snapshot, Date.now())) return snapshot;
+  if (!updating)
+    updating = calculate(p.positions, snapshot)
+      .then((next) => {
+        writeFileSync(snapshotPath + ".tmp", JSON.stringify(next), {
+          mode: 0o600,
+        });
+        renameSync(snapshotPath + ".tmp", snapshotPath);
+        snapshot = next;
+      })
+      .catch(() => {})
+      .finally(() => {
+        updating = null;
+      });
+  await updating;
+  return snapshot;
+}
 const hash = (value) => createHash("sha256").update(value).digest();
 const auth = hash(
   "Basic " + Buffer.from("central:" + DASH_PASSWORD).toString("base64"),
@@ -97,7 +121,22 @@ createServer(async (req, res) => {
     }
     if (req.method !== "GET") return send(405, {});
     if (route === "/api/state") return send(200, db);
-    if (["/api/stocks", "/api/videos", "/api/posts"].includes(route))
+    if (route === "/api/stocks" && db.state.portfolio)
+      return send(200, { daily: await portfolioSnapshot(db.state.portfolio) });
+    if (route === "/api/videos") {
+      const requested = new URL(req.url, "http://localhost").searchParams.get(
+        "channel",
+      );
+      if (requested !== null && !db.state.channels.includes(requested))
+        return send(400, {});
+      return send(
+        200,
+        await feed("videos", {
+          channels: requested === null ? db.state.channels : [requested],
+        }),
+      );
+    }
+    if (["/api/stocks", "/api/posts"].includes(route))
       return send(200, await feed(route.slice(5), db.state));
     let file = route === "/" ? "public/index.html" : "public" + route;
     if (Object.hasOwn(vendor, route)) file = "node_modules/" + vendor[route];

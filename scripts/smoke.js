@@ -36,8 +36,36 @@ try {
       json: route.request().url().endsWith("posts") ? { enabled: false } : [],
     }),
   );
+  let failing = true;
+  await p.route("**/api/videos?*", (route) => {
+    const channel = new URL(route.request().url()).searchParams.get("channel");
+    if (failing && channel === "@CursoemVideo")
+      return route.fulfill({ status: 503 });
+    return route.fulfill({
+      json: [
+        {
+          channel,
+          items: [
+            {
+              id: "12345678901",
+              author: channel,
+              title: "Aula",
+              published: Date.now() - 1000,
+            },
+          ],
+        },
+      ],
+    });
+  });
   await p.route("https://**", (route) => route.abort());
   await p.goto(url);
+  await p.waitForSelector("#videos .video:nth-of-type(2)");
+  await p.waitForSelector("#videos [data-refresh]");
+  assert.equal(await p.locator("#videos .video").count(), 2);
+  failing = false;
+  await p.click("#videos [data-refresh]");
+  await p.waitForSelector("#videos .video:nth-of-type(3)");
+  assert.equal(await p.locator("#videos [data-refresh]").count(), 0);
   for (const width of [1366, 390, 320]) {
     await p.setViewportSize({ width, height: 844 });
     await p.waitForSelector(".add");
@@ -52,6 +80,43 @@ try {
       width,
     );
   }
+  await p.click("#arrange");
+  const drag = async (from, to, offset = 4) => {
+    const a = await p.locator(from).boundingBox(),
+      b = await p.locator(to).boundingBox();
+    await p.mouse.move(a.x + 20, a.y + 15);
+    await p.mouse.down();
+    await p.mouse.move(b.x + 20, b.y + offset, { steps: 10 });
+    await p.mouse.up();
+  };
+  await drag('[data-card="tasks"]', '[data-card="study"]');
+  await p.click("#save-layout");
+  await p.waitForSelector("#organizer", { state: "hidden" });
+  await p.reload();
+  await p.waitForSelector(".add");
+  assert.equal(
+    await p.locator("#board > section").first().getAttribute("id"),
+    "tasks",
+  );
+  await p.setViewportSize({ width: 1366, height: 900 });
+  await p.click("#arrange");
+  await drag('[data-card="tasks"]', '[data-card="quick"]');
+  await p.click("#save-layout");
+  await p.waitForSelector("#organizer", { state: "hidden" });
+  await p.reload();
+  await p.waitForSelector(".add");
+  assert.equal(
+    await p
+      .locator("#board > div:nth-child(2) > section")
+      .first()
+      .getAttribute("id"),
+    "tasks",
+  );
+  await p.click("#arrange");
+  await p.click("#restore-layout");
+  await p.click("#save-layout");
+  await p.waitForSelector("#organizer", { state: "hidden" });
+  await p.setViewportSize({ width: 390, height: 844 });
   await p.click(".add");
   await p.fill("[name=title]", "Atividade");
   await p.selectOption("[name=list]", "Estudos");
