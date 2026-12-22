@@ -45,7 +45,7 @@ Abra [o painel local](http://127.0.0.1:3270). Para encerrar o servidor, pression
 
 Os símbolos, perfis e canais iniciais são exemplos. A carteira acompanha preços e variação na moeda original. Os gráficos usam até 80 observações recentes em intervalos de 15 minutos. A variação usa o fechamento anterior ou o início da janela de cinco dias, indicado por `5d`. O rodapé mostra o horário da cotação mais antiga recebida. Os provedores podem atrasar, limitar ou interromper as respostas. Não há garantia de tempo real, integração com corretora ou cálculo de patrimônio.
 
-O YouTube mostra um vídeo por canal e permite expandir para até cinco. A consulta usa o feed público por ID ou a página pública de vídeos. Alterações na estrutura do site podem afetar a leitura. Se isso acontecer, abra o canal pelo link ou tente o ID em vez do nome.
+O YouTube mostra o vídeo mais recente de cada canal e permite expandir para até cinco por canal. A lista considera apenas publicações das últimas 360 horas, ordenadas da mais recente para a mais antiga. A consulta usa a data de publicação do feed público. Se o nome do canal falhar, tente o ID do canal.
 
 O X abre os perfis e uma busca combinada mesmo sem chave. Com `X_BEARER_TOKEN`, o servidor busca até cinco publicações por perfil, exclui respostas e repostagens e procura qualquer uma das palavras configuradas. A [API do X](https://docs.x.com/x-api/getting-started/pricing) pode gerar custos. O cache em memória pode ser reiniciado ou variar entre instâncias. Configure limites no provedor antes de ativar.
 
