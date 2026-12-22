@@ -1,0 +1,77 @@
+import { chromium } from "playwright";
+import { spawn } from "node:child_process";
+import { mkdtempSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import assert from "node:assert/strict";
+import { once } from "node:events";
+const url = "http://127.0.0.1:33279/";
+const server = spawn(process.execPath, ["server.js"], {
+  env: {
+    ...process.env,
+    HOST: "127.0.0.1",
+    PORT: "33279",
+    DASH_PASSWORD: "",
+    DATA_DIR: mkdtempSync(join(tmpdir(), "central-")),
+  },
+  stdio: ["ignore", "pipe", "inherit"],
+});
+let browser;
+try {
+  await Promise.race([
+    once(server.stdout, "data"),
+    once(server, "exit").then(() => {
+      throw Error("Porta ocupada");
+    }),
+  ]);
+  browser = await chromium.launch({
+    channel: process.env.BROWSER_CHANNEL || undefined,
+  });
+  const p = await browser.newPage();
+  p.setDefaultTimeout(5000);
+  const errors = [];
+  p.on("pageerror", (e) => errors.push(e.message));
+  await p.route("**/api/{videos,posts,stocks}", (route) =>
+    route.fulfill({
+      json: route.request().url().endsWith("posts") ? { enabled: false } : [],
+    }),
+  );
+  await p.route("https://**", (route) => route.abort());
+  await p.goto(url);
+  for (const width of [1366, 390, 320]) {
+    await p.setViewportSize({ width, height: 844 });
+    await p.waitForSelector(".add");
+    assert.equal(
+      await p.evaluate(() => document.documentElement.scrollWidth),
+      width,
+    );
+  }
+  await p.click(".add");
+  await p.fill("[name=title]", "Atividade");
+  await p.selectOption("[name=list]", "Estudos");
+  await p.click(".primary");
+  await p.check(".task input");
+  await p.waitForSelector(".done");
+  await p.reload();
+  await p.click(".done button");
+  await p.fill("[name=title]", "Revisar");
+  await p.click(".primary");
+  await p.getByText("Revisar").click();
+  p.once("dialog", (d) => d.accept());
+  await p.click("#delete");
+  await p.waitForSelector(".tasks p");
+  await p.click("[data-edit=ai]");
+  await p.click("#muse");
+  await p.locator("[name=url]").last().fill("https://example.org");
+  await p.click(".primary");
+  await p.waitForSelector('#ai a[href="https://example.org"]');
+  await p.selectOption("#ask select", "2");
+  assert.match(await p.textContent("#ask small"), /copiada/);
+  await p.click('[href="#estudos"]');
+  await p.waitForSelector("#study");
+  assert.deepEqual(errors, []);
+  console.log("Fluxos de interface verificados.");
+} finally {
+  await browser?.close();
+  server.kill();
+}
