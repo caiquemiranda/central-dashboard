@@ -34,6 +34,12 @@ Abra [o painel local](http://127.0.0.1:3270). Para encerrar o servidor, pression
 4. Em **Assistentes de IA**, clique em um ícone para entrar diretamente ou selecione o serviço, digite uma pergunta e use a seta. Para cadastrar outro, use **Adicionar link**. O botão **Configurar Muse** pede o endereço da plataforma escolhida.
 5. Pressione `/` para pesquisar no Google ou abrir uma URL completa. Use o ícone da lua para mudar o tema. O tema é salvo neste navegador.
 
+### Organização e privacidade
+
+Na tela inicial, selecione **Organizar** junto ao botão de tema. Arraste e solte os cartões, depois selecione **Salvar**. No computador, use a faixa superior e três colunas. Em telas de até 1050 pixels, ordene a lista separadamente. Com o teclado, use Tab para chegar ao cartão, as setas verticais para reordenar e as horizontais para mudar de coluna. **Restaurar padrão** só é aplicado depois de salvar.
+
+Na carteira importada, o olho oculta os totais, preços médios, custos, quantidades e distribuição. Ele mantém o preço unitário e a variação percentual desde a compra, ordenados por símbolo. É uma preferência visual de cada navegador. Quem tem acesso à conta ainda pode exibir os dados. O percentual usa a cotação dividida pelo preço médio de compra, menos um, sem proventos. Se a posição for editada, o preço de referência passa a ser o custo dividido pela quantidade.
+
 ### Fontes e limitações
 
 | Cartão | Como configurar | Atualização com a aba visível |

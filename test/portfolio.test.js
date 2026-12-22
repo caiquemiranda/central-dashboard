@@ -40,12 +40,20 @@ test("faz a primeira leitura e espera até 19h de Brasília do dia seguinte", ()
   assert.equal(due(d, now + 86400000), true);
 });
 import { market } from "../public/widgets.js";
-test("olho fechado só exibe os preços e os símbolos em ordem alfabética", () => {
+test("olho fechado mostra cotações e variação sobre o preço médio sem expor posições", () => {
   const daily = summarize(positions, quotes, now);
   const html = market({ daily }, { positions }, true);
   assert.match(html, /ABC3/);
   assert.match(html, /XYZ/);
   assert.match(html, /11,00/);
+  assert.match(html, /positive">\+10,00%/);
+  assert.match(html, /negative">-40,00%/);
+  const averaged = market(
+    { daily },
+    { positions, averages: { "ABC3.SA": 11 } },
+    true,
+  );
+  assert.match(averaged, /neutral">0,00%/);
   assert.match(html, /15,00/);
-  assert.doesNotMatch(html, /25,00|Custo|Patrimônio|%|×|Cripto|Ação/);
+  assert.doesNotMatch(html, /25,00|Custo|Patrimônio|×|Cripto|Ação/);
 });

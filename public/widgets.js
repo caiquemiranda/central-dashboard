@@ -116,7 +116,35 @@ const shortTime = (ms) =>
     hour: "2-digit",
     minute: "2-digit",
   });
-const tint = (n) => (n < 0 ? "negative" : "positive");
+const tint = (n) => (n < 0 ? "negative" : n > 0 ? "positive" : "neutral");
+function average(row, p) {
+  const current = p.positions?.find((x) => x.symbol === row.symbol);
+  const same = current?.cost === row.cost && current?.quantity === row.quantity;
+  return (same && p.averages?.[row.symbol]) || row.cost / 100 / row.quantity;
+}
+function change(row, p) {
+  const diff = row.price / average(row, p) - 1;
+  const rate = Math.abs(diff) < 0.00005 ? 0 : diff;
+  return `<b class="price-change ${tint(rate)}">${rate > 0 ? "+" : ""}${pct(rate)}</b>`;
+}
+function quotes(d, p) {
+  return (
+    '<div class="quotes"><small class="quote-labels"><span>Ativo</span><span>Cotação</span><span>Desde a compra</span></small>' +
+    [...d.rows]
+      .sort((a, b) => a.symbol.localeCompare(b.symbol))
+      .map((r) =>
+        link(
+          "https://finance.yahoo.com/quote/" +
+            encodeURIComponent(r.symbol) +
+            "/",
+          `<b>${esc(r.symbol.replace(/\.SA$|-USD$/, ""))}</b><span>${brl(r.price * 100)}</span>${change(r, p)}`,
+          "holding",
+        ),
+      )
+      .join("") +
+    "</div>"
+  );
+}
 function summary(d, p) {
   if (!d)
     return '<small>Resumo indisponível. Aguardando todas as cotações.</small><button data-refresh="stocks">Consultar resumo</button>';
@@ -135,41 +163,20 @@ function summary(d, p) {
  ${pending ? "<small>Alterações nas posições entram no próximo cálculo.</small>" : ""}
  ${
    full
-     ? `<div class="holdings"><h3>${d.rows.length} ativos</h3>
- ${d.rows.map((row) => link("https://finance.yahoo.com/quote/" + encodeURIComponent(row.symbol) + "/", `<div><b>${esc(row.symbol.replace(/\.SA$|-USD$/, ""))}</b><small>${row.quantity.toLocaleString("pt-BR", { maximumFractionDigits: 12 })} × ${brl(row.price * 100)}</small></div><div><b>${brl(row.value)}</b><small class="${tint(row.gain)}">${signed(row.gain)} · ${pct(row.gain / row.cost)}</small></div>`, "holding")).join("")}
+     ? `<div class="holdings"><h3>${d.rows.length} ativos</h3><small>Variação sobre o preço médio de compra</small>
+ ${d.rows.map((row) => link("https://finance.yahoo.com/quote/" + encodeURIComponent(row.symbol) + "/", `<div><b>${esc(row.symbol.replace(/\.SA$|-USD$/, ""))}</b><small>${row.quantity.toLocaleString("pt-BR", { maximumFractionDigits: 12 })} × ${brl(row.price * 100)}</small><small>Preço médio ${brl(average(row, p) * 100)}</small></div><div><b>${brl(row.value)}</b><small class="${tint(row.gain)}">${signed(row.gain)}</small>${change(row, p)}</div>`, "holding")).join("")}
  <small>Cotação mais antiga em ${shortTime(Math.min(...d.rows.map((r) => r.time)) * 1000)}. Cripto convertida de dólar para real. Preços sujeitos a atraso.</small>
  ${p.asOf ? `<small>Quantidades informadas em ${dateBR(p.asOf)}. A estimativa pressupõe que as posições foram mantidas.</small>` : ""}
  ${r ? `<small>Saldo informado pelo Inter em ${dateBR(r.date)} · ${brl(r.cents)}</small>` : ""}
  <small>A comparação diária exige dois dias consecutivos com as mesmas posições.</small></div>`
-     : `<a class="out" href="#carteira">Ver ${d.rows.length} ativos ${icon("arrow-right")}</a>`
+     : `${quotes(d, p)}<a class="out" href="#carteira">Ver ${d.rows.length} ativos ${icon("arrow-right")}</a>`
  }
  </div>`;
 }
 export function market(rows, p, hidden = false) {
   if (p && hidden && rows.daily) {
     const d = rows.daily;
-    return (
-      '<div class="wallet quotes"><small>Cotações em reais · ' +
-      shortTime(d.calculatedAt) +
-      "</small>" +
-      [...d.rows]
-        .sort((a, b) => a.symbol.localeCompare(b.symbol))
-        .map((r) =>
-          link(
-            "https://finance.yahoo.com/quote/" +
-              encodeURIComponent(r.symbol) +
-              "/",
-            "<b>" +
-              esc(r.symbol.replace(/\.SA$|-USD$/, "")) +
-              "</b><span>" +
-              brl(r.price * 100) +
-              "</span>",
-            "holding",
-          ),
-        )
-        .join("") +
-      "</div>"
-    );
+    return `<div class="wallet"><small>Cotações em reais · ${shortTime(d.calculatedAt)}</small>${quotes(d, p)}</div>`;
   }
   if (p) return summary(rows.daily, p);
   const times = rows.filter((r) => r.time).map((r) => r.time);

@@ -333,12 +333,12 @@ h2 svg {
   background: #f4f6f5;
   color: #111;
 }
-#board.cols3 > #study {
+#board.cols3 #study {
   grid-column: 1 / -1;
   order: 0;
   padding-block: 12px 15px;
 }
-#board.cols3 > #study .heading {
+#board.cols3 #study .heading {
   margin-bottom: 4px;
 }
 #study .shortcuts {
@@ -739,30 +739,6 @@ footer {
   .cols3 > div {
     display: contents;
   }
-  #quick {
-    order: 1;
-  }
-  #tasks {
-    order: 2;
-  }
-  #ai {
-    order: 3;
-  }
-  #stocks {
-    order: 4;
-  }
-  #study {
-    order: 5;
-  }
-  #videos {
-    order: 6;
-  }
-  #posts {
-    order: 7;
-  }
-  nav a {
-    padding: 10px 8px;
-  }
   nav {
     gap: 0;
   }
@@ -1047,4 +1023,209 @@ time {
 }
 #privacy {
   color: var(--green);
+}
+#board .wide {
+  grid-column: 1/-1;
+}
+#board .wide .panel {
+  min-width: 0;
+}
+#board .wide .tasks {
+  max-height: 380px;
+}
+#board .wide .shortcuts:not(#study .shortcuts) {
+  grid-template-columns: repeat(auto-fit, minmax(90px, 1fr));
+}
+#board .wide .video img {
+  max-width: 165px;
+}
+#arrange[hidden] {
+  display: none;
+}
+#arrange {
+  font-size: 13px;
+  gap: 6px;
+  padding: 0 5px;
+}
+#organizer {
+  width: min(94%, 900px);
+  padding: 22px;
+  overflow: hidden;
+}
+#organizer[open] {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+#organizer footer {
+  gap: 10px;
+  margin: 0;
+}
+#organizer .primary {
+  margin-left: 0;
+}
+#restore-layout {
+  margin-right: auto;
+  color: var(--green);
+}
+.lanes {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+  overflow: auto;
+  overscroll-behavior: contain;
+  min-height: 0;
+  padding: 3px;
+}
+.lane {
+  background: var(--soft);
+  border: 1px dashed var(--line);
+  border-radius: 12px;
+  padding: 11px 10px 20px;
+  min-height: 90px;
+  position: relative;
+}
+.lane:first-child {
+  grid-column: 1/-1;
+}
+.lane small {
+  font-weight: 600;
+}
+.lane button,
+.floating-card {
+  background: var(--card);
+  border: 1px solid var(--line);
+  color: var(--ink);
+  margin-top: 9px;
+  width: 100%;
+  padding: 11px 6px;
+  justify-content: start;
+  font-weight: 540;
+  touch-action: none;
+  cursor: grab;
+  text-align: left;
+  user-select: none;
+}
+.lane button svg {
+  color: var(--green);
+  pointer-events: none;
+}
+.lane .moving {
+  opacity: 0.28;
+}
+.lane.over {
+  border-color: var(--green);
+  background: var(--light);
+}
+.lane .before {
+  box-shadow: 0 -4px var(--green);
+}
+.lane.end:after {
+  position: absolute;
+  content: "";
+  bottom: 8px;
+  left: 10px;
+  right: 10px;
+  height: 3px;
+  background: var(--green);
+  border-radius: 2px;
+}
+.floating-card {
+  position: absolute;
+  left: 0;
+  top: 0;
+  margin: 0;
+  pointer-events: none;
+  max-width: 220px;
+  padding: 13px 15px;
+  border-color: var(--green);
+  box-shadow: 0 6px 24px #143a3026;
+  border-radius: 9px;
+  z-index: 4;
+}
+#organizer:has(.stack) {
+  width: min(94%, 480px);
+}
+.lanes.stack {
+  display: block;
+}
+@media (max-width: 1050px) {
+  #arrange span {
+    display: none;
+  }
+  #board.cols3 #study {
+    grid-column: 1/-1;
+  }
+}
+@media (max-width: 580px) {
+  #organizer {
+    padding: 14px;
+  }
+  #organizer footer button {
+    font-size: 12px;
+  }
+  #organizer .primary {
+    padding: 10px;
+  }
+  .lane button {
+    margin-top: 6px;
+    padding: 9px;
+  }
+}
+@media (max-width: 365px) {
+  .brand {
+    font-size: 18px;
+    gap: 5px;
+  }
+  .tools {
+    gap: 2px;
+  }
+  #avatar {
+    margin-left: 0;
+  }
+}
+.wallet .quotes {
+  margin-top: 15px;
+}
+.quotes .holding,
+.quotes .quote-labels {
+  display: grid;
+  grid-template-columns: minmax(54px, 1fr) minmax(90px, 1.5fr) minmax(
+      80px,
+      1.1fr
+    );
+  gap: 3px;
+  text-align: right;
+  align-items: center;
+}
+.quotes .holding > :first-child,
+.quote-labels > :first-child {
+  text-align: left;
+}
+.quote-labels {
+  padding: 5px 0;
+  border-bottom: 1px solid var(--line);
+  font-size: 11px;
+}
+.quotes .holding {
+  font-size: 13px;
+}
+.holding .price-change {
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+.wallet .neutral {
+  color: var(--mute);
+}
+.wallet .negative {
+  color: #c43440;
+}
+[data-theme="dark"] .wallet .negative {
+  color: #ff9299;
+}
+@media (max-width: 365px) {
+  .quotes .holding,
+  .holding .price-change {
+    font-size: 12px;
+  }
 }

@@ -43,6 +43,11 @@ const cost = positions.reduce((sum, p) => sum + p.cost, 0);
 if (cost !== cents(total[6])) throw Error("Custo inconsistente");
 const portfolio = {
   positions,
+  averages: Object.fromEntries(
+    lines
+      .filter((r) => r[0] === "Ativo")
+      .map((r, i) => [positions[i].symbol, number(r[5])]),
+  ),
   asOf: date(header[4]),
   reference: { date: date(header[8]), cents: cents(total[8]) },
 };

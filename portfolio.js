@@ -17,6 +17,16 @@ export function validPortfolio(p) {
   )
     return false;
   if (
+    p.averages &&
+    !Object.entries(p.averages).every(
+      ([symbol, average]) =>
+        p.positions.some((r) => r?.symbol === symbol) &&
+        Number.isFinite(average) &&
+        average > 0,
+    )
+  )
+    return false;
+  if (
     p.asOf !== undefined &&
     (typeof p.asOf !== "string" || !/^\d{4}-\d\d-\d\d$/.test(p.asOf))
   )

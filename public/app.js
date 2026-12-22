@@ -1,3 +1,4 @@
+import { organizer, defaults } from "./layout.js";
 import {
   esc,
   icon,
@@ -19,6 +20,19 @@ let db,
   busy = false,
   toastTimer;
 const responses = {};
+const narrow = matchMedia("(max-width:1050px)");
+narrow.onchange = () => {
+  if (state) render();
+};
+organizer({
+  labels,
+  icon,
+  getLayout: () => state?.layout,
+  commit: async (layout) => {
+    if (!state || busy) return false;
+    return save({ ...state, layout });
+  },
+});
 function icons() {
   lucide.createIcons();
 }
@@ -138,19 +152,23 @@ function render() {
     estudos: [["study", "ai"], ["videos"]],
     carteira: [["stocks"]],
   };
-  const cols = Object.hasOwn(layouts, tab)
-    ? layouts[tab]
-    : [
-        ["quick", "ai"],
-        ["tasks", "videos"],
-        ["stocks", "posts"],
-      ];
-  $("#board").className = "cols" + cols.length;
-  $("#board").innerHTML =
-    (cols.length === 3 ? cards.study : "") +
-    cols
-      .map((col) => "<div>" + col.map((k) => cards[k]).join("") + "</div>")
-      .join("");
+  const home = !Object.hasOwn(layouts, tab);
+  const layout = state.layout || defaults;
+  const cols = home ? layout.desktop.slice(1) : layouts[tab];
+  const board = $("#board");
+  board.className = "cols" + cols.length;
+  const row = (keys) => keys.map((k) => cards[k]).join("");
+  if (home && narrow.matches) {
+    board.innerHTML = row(layout.mobile[0]);
+  } else {
+    board.innerHTML =
+      (home
+        ? layout.desktop[0]
+            .map((k) => '<div class="wide">' + cards[k] + "</div>")
+            .join("")
+        : "") + cols.map((col) => "<div>" + row(col) + "</div>").join("");
+  }
+  $("#arrange").hidden = !home;
   const ai = $("#ai .body");
   if (ai && state.ai.length) {
     ai.insertAdjacentHTML(
@@ -269,12 +287,12 @@ function receive(next) {
   changed.forEach(refresh);
 }
 async function sync() {
-  if (dialog.open || busy || document.hidden) return;
+  if ($("dialog[open]") || busy || document.hidden) return;
   try {
     const r = await fetch("/api/state");
     if (!r.ok) throw Error();
     const next = await r.json();
-    if (!dialog.open && !busy && (!db || db.revision < next.revision))
+    if (!$("dialog[open]") && !busy && (!db || db.revision < next.revision))
       receive(next);
   } catch {
     notice("Servidor indisponível. Tentando reconectar…");
@@ -298,6 +316,7 @@ async function save(next) {
     if (!r.ok) throw Error();
     receive(await r.json());
     dialog.close();
+    return true;
   } catch (e) {
     render();
     const message =
@@ -392,6 +411,19 @@ function edit(k) {
               category,
             };
           });
+        next.portfolio.averages = Object.fromEntries(
+          Object.entries(state.portfolio.averages || {}).filter(([symbol]) => {
+            const old = state.portfolio.positions.find(
+              (p) => p.symbol === symbol,
+            );
+            return positions.some(
+              (p) =>
+                p.symbol === symbol &&
+                p.cost === old?.cost &&
+                p.quantity === old?.quantity,
+            );
+          }),
+        );
         next.portfolio.positions = positions;
         if (
           JSON.stringify(positions) !==
