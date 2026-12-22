@@ -52,6 +52,43 @@ try {
       width,
     );
   }
+  await p.click("#arrange");
+  const drag = async (from, to, offset = 4) => {
+    const a = await p.locator(from).boundingBox(),
+      b = await p.locator(to).boundingBox();
+    await p.mouse.move(a.x + 20, a.y + 15);
+    await p.mouse.down();
+    await p.mouse.move(b.x + 20, b.y + offset, { steps: 10 });
+    await p.mouse.up();
+  };
+  await drag('[data-card="tasks"]', '[data-card="study"]');
+  await p.click("#save-layout");
+  await p.waitForSelector("#organizer", { state: "hidden" });
+  await p.reload();
+  await p.waitForSelector(".add");
+  assert.equal(
+    await p.locator("#board > section").first().getAttribute("id"),
+    "tasks",
+  );
+  await p.setViewportSize({ width: 1366, height: 900 });
+  await p.click("#arrange");
+  await drag('[data-card="tasks"]', '[data-card="quick"]');
+  await p.click("#save-layout");
+  await p.waitForSelector("#organizer", { state: "hidden" });
+  await p.reload();
+  await p.waitForSelector(".add");
+  assert.equal(
+    await p
+      .locator("#board > div:nth-child(2) > section")
+      .first()
+      .getAttribute("id"),
+    "tasks",
+  );
+  await p.click("#arrange");
+  await p.click("#restore-layout");
+  await p.click("#save-layout");
+  await p.waitForSelector("#organizer", { state: "hidden" });
+  await p.setViewportSize({ width: 390, height: 844 });
   await p.click(".add");
   await p.fill("[name=title]", "Atividade");
   await p.selectOption("[name=list]", "Estudos");

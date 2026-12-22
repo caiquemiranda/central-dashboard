@@ -1,3 +1,4 @@
+import { validLayout } from "./public/layout.js";
 import { validPortfolio } from "./portfolio.js";
 const links = (entries) =>
   entries.map(([name, host, icon]) => ({ name, url: "https://" + host, icon }));
@@ -44,6 +45,7 @@ export function valid(s) {
   return !!(
     s &&
     short(s.name) &&
+    (!s.layout || validLayout(s.layout)) &&
     (!s.portfolio ||
       (validPortfolio(s.portfolio) &&
         JSON.stringify(s.stocks) ===

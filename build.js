@@ -4,6 +4,7 @@ for (const file of [
   "index.html",
   "mark.svg",
   "app.js",
+  "layout.js",
   "scene.js",
   "widgets.js",
   "style.css",
