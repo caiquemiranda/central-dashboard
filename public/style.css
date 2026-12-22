@@ -1190,9 +1190,9 @@ time {
 .quotes .holding,
 .quotes .quote-labels {
   display: grid;
-  grid-template-columns: minmax(54px, 1fr) minmax(90px, 1.5fr) minmax(
-      80px,
-      1.1fr
+  grid-template-columns: minmax(52px, 1fr) minmax(92px, 1.45fr) minmax(
+      100px,
+      1.55fr
     );
   gap: 3px;
   text-align: right;
@@ -1227,5 +1227,31 @@ time {
   .quotes .holding,
   .holding .price-change {
     font-size: 12px;
+  }
+}
+.unit-diff {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.quotes .unit-diff {
+  display: grid;
+  gap: 1px;
+}
+.unit-diff .amount-change {
+  font-size: 12px;
+  font-weight: 520;
+  white-space: nowrap;
+}
+.quotes .unit-diff b {
+  margin: 0;
+}
+.quotes .holding > span {
+  white-space: nowrap;
+}
+@media (max-width: 365px) {
+  .unit-diff .amount-change {
+    font-size: 11px;
   }
 }

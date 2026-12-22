@@ -48,6 +48,8 @@ test("olho fechado mostra cotações e variação sobre o preço médio sem expo
   assert.match(html, /11,00/);
   assert.match(html, /positive">\+10,00%/);
   assert.match(html, /negative">-40,00%/);
+  assert.match(html, /amount-change">\+R\$\s1,00/);
+  assert.match(html, /amount-change">-R\$\s10,00/);
   const averaged = market(
     { daily },
     { positions, averages: { "ABC3.SA": 11 } },

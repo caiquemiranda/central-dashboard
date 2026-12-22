@@ -125,11 +125,12 @@ function average(row, p) {
 function change(row, p) {
   const diff = row.price / average(row, p) - 1;
   const rate = Math.abs(diff) < 0.00005 ? 0 : diff;
-  return `<b class="price-change ${tint(rate)}">${rate > 0 ? "+" : ""}${pct(rate)}</b>`;
+  const cents = Math.round(row.price * 100) - Math.round(average(row, p) * 100);
+  return `<span class="unit-diff ${tint(rate)}"><b class="price-change ${tint(rate)}">${rate > 0 ? "+" : ""}${pct(rate)}</b><span class="amount-change">${signed(cents)}</span></span>`;
 }
 function quotes(d, p) {
   return (
-    '<div class="quotes"><small class="quote-labels"><span>Ativo</span><span>Cotação</span><span>Desde a compra</span></small>' +
+    '<div class="quotes"><small>Variação por unidade desde a compra</small><small class="quote-labels"><span>Ativo</span><span>Cotação</span><span>Variação</span></small>' +
     [...d.rows]
       .sort((a, b) => a.symbol.localeCompare(b.symbol))
       .map((r) =>
@@ -163,8 +164,8 @@ function summary(d, p) {
  ${pending ? "<small>Alterações nas posições entram no próximo cálculo.</small>" : ""}
  ${
    full
-     ? `<div class="holdings"><h3>${d.rows.length} ativos</h3><small>Variação sobre o preço médio de compra</small>
- ${d.rows.map((row) => link("https://finance.yahoo.com/quote/" + encodeURIComponent(row.symbol) + "/", `<div><b>${esc(row.symbol.replace(/\.SA$|-USD$/, ""))}</b><small>${row.quantity.toLocaleString("pt-BR", { maximumFractionDigits: 12 })} × ${brl(row.price * 100)}</small><small>Preço médio ${brl(average(row, p) * 100)}</small></div><div><b>${brl(row.value)}</b><small class="${tint(row.gain)}">${signed(row.gain)}</small>${change(row, p)}</div>`, "holding")).join("")}
+     ? `<div class="holdings"><h3>${d.rows.length} ativos</h3><small>Variação por unidade sobre o preço médio de compra</small>
+ ${d.rows.map((row) => link("https://finance.yahoo.com/quote/" + encodeURIComponent(row.symbol) + "/", `<div><b>${esc(row.symbol.replace(/\.SA$|-USD$/, ""))}</b><small>${row.quantity.toLocaleString("pt-BR", { maximumFractionDigits: 12 })} × ${brl(row.price * 100)}</small><small>Preço médio ${brl(average(row, p) * 100)}</small>${change(row, p)}</div><div><b>${brl(row.value)}</b><small class="${tint(row.gain)}">Posição ${signed(row.gain)}</small></div>`, "holding")).join("")}
  <small>Cotação mais antiga em ${shortTime(Math.min(...d.rows.map((r) => r.time)) * 1000)}. Cripto convertida de dólar para real. Preços sujeitos a atraso.</small>
  ${p.asOf ? `<small>Quantidades informadas em ${dateBR(p.asOf)}. A estimativa pressupõe que as posições foram mantidas.</small>` : ""}
  ${r ? `<small>Saldo informado pelo Inter em ${dateBR(r.date)} · ${brl(r.cents)}</small>` : ""}
