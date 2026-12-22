@@ -7,3 +7,8 @@ data/
 test-results/
 playwright-report/
 .tmp/
+dist/
+.wrangler/
+wrangler.json
+.dev.vars*
+central.json
