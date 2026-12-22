@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { initial, valid } from "../model.js";
-import { feed, parseVideos } from "../sources.js";
+import { feed, parseVideos, recentVideos } from "../sources.js";
 test("aceita preferências iniciais e tarefas com lista", () => {
   assert.ok(valid(initial));
   const task = {
@@ -25,25 +25,30 @@ test("recusa scripts e identificadores inválidos", () => {
 });
 test("X não faz consultas sem configuração", async () =>
   assert.deepEqual(await feed("posts", initial, ""), { enabled: false }));
-test("extrai vídeos apenas da aba selecionada", () => {
-  const content = {
-    videoRenderer: {
-      videoId: "12345678901",
-      title: { runs: [{ text: "Aula" }] },
-    },
-  };
-  const tabRenderer = {
-    selected: true,
-    content: {
-      richGridRenderer: { contents: [{ richItemRenderer: { content } }] },
-    },
-  };
-  const data = {
-    contents: { twoColumnBrowseResultsRenderer: { tabs: [{ tabRenderer }] } },
-  };
-  assert.equal(
-    parseVideos("var ytInitialData = " + JSON.stringify(data) + ";</script>")[0]
-      .title,
-    "Aula",
+import { videos } from "../public/widgets.js";
+test("usa o instante de publicação e ignora data desconhecida", () => {
+  const entry = "<yt:videoId>12345678901</yt:videoId><title>Aula</title>";
+  const items = parseVideos(
+    "<feed><entry>" +
+      entry +
+      "<published>2026-01-10T10:00:00-03:00</published></entry><entry>" +
+      entry +
+      "</entry></feed>",
   );
+  assert.equal(items.length, 1);
+  assert.equal(items[0].published, Date.parse("2026-01-10T13:00:00Z"));
+});
+test("limita vídeos a 15 dias mesmo no cache e na lista expandida", () => {
+  const now = Date.now(),
+    start = now - 15 * 86400000;
+  const rows = [start, start - 1, now, now + 1, NaN].map((published, i) => ({
+    published,
+    title: "Aula" + i,
+  }));
+  assert.deepEqual(recentVideos(rows, now), [rows[2], rows[0]]);
+  assert.deepEqual(recentVideos(rows, now + 2), [rows[3], rows[2]]);
+  const html = videos([{ items: rows }], true, now);
+  assert.match(html, /Aula0/);
+  assert.doesNotMatch(html, /Aula[134]/);
+  assert.match(videos([{ items: [] }], false), /Nenhum vídeo recente/);
 });
