@@ -36,8 +36,36 @@ try {
       json: route.request().url().endsWith("posts") ? { enabled: false } : [],
     }),
   );
+  let failing = true;
+  await p.route("**/api/videos?*", (route) => {
+    const channel = new URL(route.request().url()).searchParams.get("channel");
+    if (failing && channel === "@CursoemVideo")
+      return route.fulfill({ status: 503 });
+    return route.fulfill({
+      json: [
+        {
+          channel,
+          items: [
+            {
+              id: "12345678901",
+              author: channel,
+              title: "Aula",
+              published: Date.now() - 1000,
+            },
+          ],
+        },
+      ],
+    });
+  });
   await p.route("https://**", (route) => route.abort());
   await p.goto(url);
+  await p.waitForSelector("#videos .video:nth-of-type(2)");
+  await p.waitForSelector("#videos [data-refresh]");
+  assert.equal(await p.locator("#videos .video").count(), 2);
+  failing = false;
+  await p.click("#videos [data-refresh]");
+  await p.waitForSelector("#videos .video:nth-of-type(3)");
+  assert.equal(await p.locator("#videos [data-refresh]").count(), 0);
   for (const width of [1366, 390, 320]) {
     await p.setViewportSize({ width, height: 844 });
     await p.waitForSelector(".add");

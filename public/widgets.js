@@ -216,7 +216,19 @@ export function videos(rows, more, now = Date.now()) {
   const items = groups
     .flatMap((group) => (more ? group : group.slice(0, 1)))
     .sort((a, b) => b.published - a.published);
-  const failed = rows.filter((r) => !r.items).map((r) => esc(r.channel));
+  const pending = rows.some((r) => r.pending);
+  const failed = rows.filter((r) => !r.pending && (r.stale || !r.items));
+  const fallback = failed
+    .map((r) =>
+      link(
+        "https://www.youtube.com/" +
+          (r.channel.startsWith("@") ? "" : "channel/") +
+          encodeURI(r.channel) +
+          "/videos",
+        esc(r.channel) + " ↗",
+      ),
+    )
+    .join(", ");
   return (
     '<small class="period">Últimos 15 dias</small>' +
     items
@@ -228,11 +240,12 @@ export function videos(rows, more, now = Date.now()) {
         ),
       )
       .join("") +
-    (!items.length && failed.length < rows.length
+    (pending ? "<small>Atualizando canais…</small>" : "") +
+    (!pending && !items.length && failed.length < rows.length
       ? "<p>Nenhum vídeo recente.</p>"
       : "") +
     (failed.length
-      ? "<small>Não foi possível consultar " + failed.join(", ") + ".</small>"
+      ? `<small>Não foi possível atualizar ${fallback}. ${failed.some((r) => r.items?.length) ? "Exibindo os últimos vídeos disponíveis." : ""}</small><button data-refresh="videos">Tentar novamente</button>`
       : "") +
     (groups.some((g) => g.length > 1)
       ? `<button id="more">${more ? "Mostrar menos" : "Mais vídeos"} ${icon(more ? "chevron-up" : "chevron-down")}</button>`

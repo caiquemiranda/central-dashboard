@@ -1,6 +1,6 @@
 import { daily } from "./portfolio.js";
 import { initial, valid } from "./model.js";
-import { feed } from "./sources.js";
+import { feed, channelVideos } from "./sources.js";
 
 const json = (body, status = 200) =>
   Response.json(body, { status, headers: { "Cache-Control": "no-store" } });
@@ -72,7 +72,18 @@ export default {
     if (path === "/api/state") return json({ revision: row.revision, state });
     if (path === "/api/stocks" && state.portfolio)
       return json({ daily: await daily(env.DB, state.portfolio) });
-    if (["/api/stocks", "/api/videos", "/api/posts"].includes(path))
+    if (path === "/api/videos") {
+      const requested = new URL(request.url).searchParams.get("channel");
+      if (requested !== null && !state.channels.includes(requested))
+        return json({}, 400);
+      const channels = requested === null ? state.channels : [requested];
+      return json(
+        await Promise.all(
+          channels.map((channel) => channelVideos(channel, env.DB)),
+        ),
+      );
+    }
+    if (["/api/stocks", "/api/posts"].includes(path))
       return json(await feed(path.slice(5), state, env.X_BEARER_TOKEN || ""));
     return json({}, 404);
   },

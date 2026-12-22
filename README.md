@@ -51,7 +51,7 @@ Na carteira importada, o olho oculta os totais, preços médios, custos, quantid
 
 Os símbolos, perfis e canais iniciais são exemplos. A carteira acompanha preços e variação na moeda original. Os gráficos usam até 80 observações recentes em intervalos de 15 minutos. A variação usa o fechamento anterior ou o início da janela de cinco dias, indicado por `5d`. O rodapé mostra o horário da cotação mais antiga recebida. Os provedores podem atrasar, limitar ou interromper as respostas. Não há garantia de tempo real, integração com corretora ou cálculo de patrimônio.
 
-O YouTube mostra o vídeo mais recente de cada canal e permite expandir para até cinco por canal. A lista considera apenas publicações das últimas 360 horas, ordenadas da mais recente para a mais antiga. A consulta usa a data de publicação do feed público. Se o nome do canal falhar, tente o ID do canal.
+O YouTube mostra o vídeo mais recente de cada canal e permite expandir para até cinco por canal. A lista considera apenas publicações das últimas 360 horas, ordenadas da mais recente para a mais antiga. A consulta usa a data de publicação do feed público. O painel consulta cada canal separadamente. Na nuvem, o D1 guarda o último feed válido e reaplica o prazo mesmo durante falhas. Em instalações existentes, execute o comando de `youtube.sql` antes da atualização. Se o nome do canal falhar, tente o ID do canal.
 
 O X abre os perfis e uma busca combinada mesmo sem chave. Com `X_BEARER_TOKEN`, o servidor busca até cinco publicações por perfil, exclui respostas e repostagens e procura qualquer uma das palavras configuradas. A [API do X](https://docs.x.com/x-api/getting-started/pricing) pode gerar custos. O cache em memória pode ser reiniciado ou variar entre instâncias. Configure limites no provedor antes de ativar.
 
@@ -108,6 +108,7 @@ No arquivo `wrangler.json`, substitua `ID_DO_D1` pelo `database_id` retornado. M
 ```sh
 npx wrangler d1 execute central-dashboard --remote --file schema.sql --yes
 npx wrangler d1 execute central-dashboard --remote --file portfolio.sql --yes
+npx wrangler d1 execute central-dashboard --remote --file youtube.sql --yes
 node -e "const fs=require('node:fs');fs.mkdirSync('data',{recursive:true});fs.writeFileSync('data/access.env','DASH_PASSWORD='+require('node:crypto').randomBytes(24).toString('base64url'),{flag:'wx',mode:0o600})"
 ```
 

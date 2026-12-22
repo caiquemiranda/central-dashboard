@@ -123,7 +123,20 @@ createServer(async (req, res) => {
     if (route === "/api/state") return send(200, db);
     if (route === "/api/stocks" && db.state.portfolio)
       return send(200, { daily: await portfolioSnapshot(db.state.portfolio) });
-    if (["/api/stocks", "/api/videos", "/api/posts"].includes(route))
+    if (route === "/api/videos") {
+      const requested = new URL(req.url, "http://localhost").searchParams.get(
+        "channel",
+      );
+      if (requested !== null && !db.state.channels.includes(requested))
+        return send(400, {});
+      return send(
+        200,
+        await feed("videos", {
+          channels: requested === null ? db.state.channels : [requested],
+        }),
+      );
+    }
+    if (["/api/stocks", "/api/posts"].includes(route))
       return send(200, await feed(route.slice(5), db.state));
     let file = route === "/" ? "public/index.html" : "public" + route;
     if (Object.hasOwn(vendor, route)) file = "node_modules/" + vendor[route];

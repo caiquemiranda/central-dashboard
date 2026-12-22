@@ -245,7 +245,51 @@ const version = (k) =>
     state[source[k]],
     k === "posts" ? state.keywords : k === "stocks" ? state.portfolio : "",
   ]);
+let videoSequence = 0;
+async function refreshVideos(retry = true) {
+  const run = ++videoSequence;
+  const channels = [...state.channels];
+  const rows = channels.map(
+    (channel) =>
+      responses.videos?.find?.((r) => r.channel === channel) || {
+        channel,
+        pending: true,
+      },
+  );
+  const show = () => {
+    if (run !== videoSequence) return;
+    responses.videos = rows;
+    const node = $("#videos .body");
+    if (node) {
+      node.innerHTML = body("videos");
+      icons();
+    }
+  };
+  show();
+  await Promise.all(
+    channels.map(async (channel, i) => {
+      try {
+        const response = await fetch(
+          "/api/videos?channel=" + encodeURIComponent(channel),
+          { signal: AbortSignal.timeout(20000) },
+        );
+        if (!response.ok) throw Error();
+        const row = (await response.json()).find((r) => r.channel === channel);
+        if (!Array.isArray(row?.items)) throw Error();
+        rows[i] = row;
+      } catch {
+        rows[i] = { channel, items: rows[i].items || null, stale: true };
+      }
+      show();
+    }),
+  );
+  if (retry && rows.some((r) => r.stale))
+    setTimeout(() => {
+      if (run === videoSequence && !document.hidden) refreshVideos(false);
+    }, 3500);
+}
 async function refresh(k) {
+  if (k === "videos") return refreshVideos();
   const before = version(k);
   const target = $("#" + k + " .body");
   target?.classList.add("loading");
