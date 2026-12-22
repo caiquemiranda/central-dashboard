@@ -1,10 +1,13 @@
 {
   "name": "central-dashboard",
   "version": "1.0.0",
-  "description": "",
+  "description": "Painel pessoal com tarefas, estudos, assistentes e cotações",
   "scripts": {
     "start": "node --env-file-if-exists=.env server.js",
-    "test": "node --test"
+    "test": "node --test",
+    "build": "node build.js",
+    "test:ui": "node scripts/smoke.js",
+    "deploy": "npm run build && wrangler deploy"
   },
   "keywords": [],
   "author": "",

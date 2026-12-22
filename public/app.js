@@ -102,6 +102,8 @@ function body(k) {
       ? videos(r, more)
       : posts(r, state);
 }
+let question = "",
+  assistant = "";
 function render() {
   clock();
   $("#avatar").textContent = state.name
@@ -155,6 +157,14 @@ function render() {
         "</button></div><small></small></form>",
     );
     const select = $("#ask select");
+    $("#ask input").value = question;
+    $("#ask input").oninput = (e) => {
+      question = e.target.value;
+    };
+    select.selectedIndex = Math.max(
+      0,
+      state.ai.findIndex((l) => l.url === assistant),
+    );
     const help = () => {
       const url = new URL(state.ai[select.value].url);
       const paths = {
@@ -171,7 +181,10 @@ function render() {
       if (direct) url.pathname = paths[url.hostname];
       return { url, direct };
     };
-    select.onchange = help;
+    select.onchange = () => {
+      assistant = state.ai[select.value].url;
+      help();
+    };
     help();
     $("#ask").onsubmit = (e) => {
       e.preventDefault();
