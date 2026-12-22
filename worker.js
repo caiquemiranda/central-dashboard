@@ -1,3 +1,4 @@
+import { daily } from "./portfolio.js";
 import { initial, valid } from "./model.js";
 import { feed } from "./sources.js";
 
@@ -6,6 +7,13 @@ const json = (body, status = 200) =>
 const digest = (value) =>
   crypto.subtle.digest("SHA-256", new TextEncoder().encode(value));
 export default {
+  async scheduled(event, env) {
+    const row = await env.DB.prepare(
+      "SELECT data FROM dashboard WHERE id=1",
+    ).first();
+    const portfolio = JSON.parse(row?.data || "null")?.portfolio;
+    if (portfolio) await daily(env.DB, portfolio);
+  },
   async fetch(request, env) {
     const password = env.DASH_PASSWORD;
     if (!password || password.length < 16) return json({}, 503);
@@ -62,6 +70,8 @@ export default {
     ).first();
     const state = row.data ? JSON.parse(row.data) : initial;
     if (path === "/api/state") return json({ revision: row.revision, state });
+    if (path === "/api/stocks" && state.portfolio)
+      return json({ daily: await daily(env.DB, state.portfolio) });
     if (["/api/stocks", "/api/videos", "/api/posts"].includes(path))
       return json(await feed(path.slice(5), state, env.X_BEARER_TOKEN || ""));
     return json({}, 404);
