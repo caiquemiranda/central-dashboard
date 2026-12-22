@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="theme-color" content="#116849" />
+    <title>Central • Meu painel</title>
+    <link rel="icon" href="mark.svg" />
+    <link rel="stylesheet" href="style.css" />
+    <script src="icons.js" defer></script>
+    <script src="scene.js" defer></script>
+    <script type="module" src="app.js"></script>
+  </head>
+  <body>
+    <header>
+      <div class="wrap">
+        <a class="brand" href="#inicio"
+          ><img src="mark.svg" width="34" alt="" />Central</a
+        >
+        <nav>
+          <a href="#inicio"><i data-lucide="layout-grid"></i>Início</a
+          ><a href="#tarefas"><i data-lucide="list-checks"></i>Tarefas</a
+          ><a href="#estudos"><i data-lucide="graduation-cap"></i>Estudos</a
+          ><a href="#carteira"
+            ><i data-lucide="chart-no-axes-combined"></i>Carteira</a
+          >
+        </nav>
+        <div class="tools">
+          <button
+            id="theme"
+            title="Alternar tema"
+            aria-label="Alternar tema"
+          ></button
+          ><button
+            data-edit="config"
+            title="Configurações"
+            aria-label="Configurações"
+          >
+            <i data-lucide="settings"></i></button
+          ><button id="avatar" data-edit="config" aria-label="Perfil"></button>
+        </div>
+      </div>
+    </header>
+    <main class="wrap">
+      <section class="hero">
+        <canvas aria-hidden="true"></canvas>
+        <div class="intro">
+          <h1 id="greeting">Minha Central</h1>
+          <div id="date"></div>
+          <form
+            action="https://www.google.com/search"
+            target="_blank"
+            id="search"
+          >
+            <img src="/logos/google-color.svg" width="21" alt="Google" /><input
+              name="q"
+              placeholder="Pesquisar no Google ou abrir um link"
+              required
+              autocomplete="off"
+              aria-label="Pesquisar no Google ou abrir um link"
+            /><kbd>/</kbd
+            ><button aria-label="Pesquisar">
+              <i data-lucide="search"></i>
+            </button>
+          </form>
+        </div>
+        <time></time>
+      </section>
+      <div id="board"></div>
+    </main>
+    <dialog><form id="editor"></form></dialog>
+    <div id="toast" role="status"></div>
+  </body>
+</html>
