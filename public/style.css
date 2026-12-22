@@ -333,11 +333,45 @@ h2 svg {
   background: #f4f6f5;
   color: #111;
 }
-#study .shortcuts {
-  display: block;
-  margin: 0;
+#board.cols3 > #study {
+  grid-column: 1 / -1;
+  order: 0;
+  padding-block: 12px 15px;
 }
-#study a,
+#board.cols3 > #study .heading {
+  margin-bottom: 4px;
+}
+#study .shortcuts {
+  grid-template-columns: repeat(auto-fit, minmax(min(145px, 100%), 1fr));
+  margin: 0;
+  gap: 10px;
+}
+#study .shortcuts a {
+  font-size: 13px;
+  padding: 4px;
+  gap: 7px;
+}
+#study .shortcuts span {
+  width: 50px;
+  height: 50px;
+  border-radius: 50%;
+}
+#study .shortcuts svg {
+  width: 28px;
+  height: 28px;
+}
+@media (max-width: 990px) {
+  #study .shortcuts {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  #study .shortcuts a {
+    font-size: 12px;
+  }
+  #study .shortcuts span {
+    width: 46px;
+    height: 46px;
+  }
+}
 .row {
   flex-direction: row;
   padding: 8px 0;
@@ -345,18 +379,15 @@ h2 svg {
   gap: 12px;
   text-align: left;
 }
-#study span,
 .row span {
   width: 32px;
   height: 32px;
   border-radius: 9px;
 }
-#study img,
 .row img {
   height: 20px;
   width: 20px;
 }
-#study a > svg,
 .row > svg {
   width: 16px;
   margin-left: auto;
@@ -906,4 +937,7 @@ time {
   color: #116849;
   font-size: 13px;
   font-weight: 720;
+}
+#videos .period {
+  margin: -8px 0 14px;
 }
