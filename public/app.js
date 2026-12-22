@@ -91,13 +91,14 @@ function tasks() {
  <button class="add" data-task="-1">${icon("plus")}Adicionar tarefa</button>`,
   );
 }
+let hiddenBalances = localStorage.getItem("hideBalances") === "true";
 function body(k) {
   const r = responses[k];
   if (!r) return "<small>Carregando…</small>";
   if (r.errorMessage)
     return '<button data-refresh="' + k + '">Tentar novamente</button>';
   return k === "stocks"
-    ? market(r)
+    ? market(r, state.portfolio, hiddenBalances)
     : k === "videos"
       ? videos(r, more)
       : posts(r, state);
@@ -122,9 +123,15 @@ function render() {
     cards[k] = panel(
       k,
       body(k),
-      k === "stocks"
-        ? button('data-refresh="stocks"', "Atualizar cotações", "refresh-cw")
-        : "",
+      k === "stocks" && state.portfolio
+        ? button(
+            'id="privacy"',
+            hiddenBalances ? "Mostrar saldo" : "Ocultar saldo",
+            hiddenBalances ? "eye-off" : "eye",
+          )
+        : k === "stocks"
+          ? button('data-refresh="stocks"', "Atualizar cotações", "refresh-cw")
+          : "",
     );
   const layouts = {
     tarefas: [["tasks"]],
@@ -216,7 +223,10 @@ function render() {
 }
 const source = { stocks: "stocks", videos: "channels", posts: "profiles" };
 const version = (k) =>
-  JSON.stringify([state[source[k]], k === "posts" ? state.keywords : ""]);
+  JSON.stringify([
+    state[source[k]],
+    k === "posts" ? state.keywords : k === "stocks" ? state.portfolio : "",
+  ]);
 async function refresh(k) {
   const before = version(k);
   const target = $("#" + k + " .body");
@@ -245,7 +255,11 @@ function receive(next) {
       version(k) !==
         JSON.stringify([
           next.state[source[k]],
-          k === "posts" ? next.state.keywords : "",
+          k === "posts"
+            ? next.state.keywords
+            : k === "stocks"
+              ? next.state.portfolio
+              : "",
         ]),
   );
   db = next;
@@ -347,6 +361,49 @@ function editTask(i) {
 }
 function edit(k) {
   const next = structuredClone(state);
+  if (k === "stocks" && state.portfolio) {
+    const lines = state.portfolio.positions
+      .map((r) =>
+        [
+          r.symbol,
+          r.quantity.toString().replace(".", ","),
+          (r.cost / 100).toFixed(2).replace(".", ","),
+          r.category,
+        ].join("; "),
+      )
+      .join("\n");
+    modal(
+      "Posições da carteira",
+      '<label>Símbolo, quantidade, custo total em reais e classe. Separe os campos com ponto e vírgula.<textarea name="positions" rows="12" required>' +
+        esc(lines) +
+        "</textarea></label><small>Use .SA para ativos brasileiros e -USD para cripto. As mudanças entram no próximo cálculo diário.</small>",
+      (v) => {
+        const positions = v.positions
+          .split(/\r?\n/)
+          .filter((l) => l.trim())
+          .map((l) => {
+            const parts = l.split(";").map((x) => x.trim());
+            if (parts.length !== 4) throw Error("Use quatro campos por linha.");
+            const [symbol, qty, cost, category] = parts;
+            return {
+              symbol: symbol.toUpperCase(),
+              quantity: Number(qty.replace(",", ".")),
+              cost: Math.round(Number(cost.replace(",", ".")) * 100),
+              category,
+            };
+          });
+        next.portfolio.positions = positions;
+        if (
+          JSON.stringify(positions) !==
+          JSON.stringify(state.portfolio.positions)
+        )
+          delete next.portfolio.asOf;
+        next.stocks = positions.map((r) => r.symbol);
+        save(next);
+      },
+    );
+    return;
+  }
   if (k === "config") {
     modal(
       labels[k],
@@ -473,6 +530,12 @@ document.addEventListener("click", (e) => {
   if (!b || !state || busy) return;
   if (b.dataset.edit) edit(b.dataset.edit);
   if (b.dataset.task) editTask(Number(b.dataset.task));
+  if (b.id === "privacy") {
+    hiddenBalances = !hiddenBalances;
+    localStorage.setItem("hideBalances", String(hiddenBalances));
+    render();
+    $("#privacy")?.focus({ preventScroll: true });
+  }
   if (b.dataset.refresh) refresh(b.dataset.refresh);
   if (b.id === "more") {
     more = !more;
@@ -490,7 +553,17 @@ window.onhashchange = () => {
   if (state) render();
   scrollTo(0, 0);
 };
-document.addEventListener("visibilitychange", sync);
+document.addEventListener("visibilitychange", () => {
+  sync();
+  if (!document.hidden && state?.portfolio) refresh("stocks");
+});
+window.addEventListener("storage", (e) => {
+  if (e.key === "hideBalances" && state) {
+    hiddenBalances = e.newValue === "true";
+    render();
+  }
+});
+let lastCheck = 0;
 setInterval(sync, 15000);
 for (const [k, delay] of Object.entries({
   stocks: 60,
@@ -498,7 +571,13 @@ for (const [k, delay] of Object.entries({
   posts: 3600,
 }))
   setInterval(() => {
-    if (state && !document.hidden) refresh(k);
+    if (!state || document.hidden) return;
+    if (k === "stocks" && state.portfolio) {
+      const now = new Date();
+      if (now.getUTCHours() !== 22 || lastCheck === now.getUTCDate()) return;
+      lastCheck = now.getUTCDate();
+    }
+    refresh(k);
   }, delay * 1000);
 sync();
 document.addEventListener(
