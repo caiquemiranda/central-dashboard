@@ -67,8 +67,19 @@ try {
   await p.waitForSelector('#ai a[href="https://example.org"]');
   await p.selectOption("#ask select", "2");
   assert.match(await p.textContent("#ask small"), /copiada/);
+  await p.fill("#ask input", "Pergunta de teste");
   await p.click('[href="#estudos"]');
   await p.waitForSelector("#study");
+  assert.equal(await p.inputValue("#ask input"), "Pergunta de teste");
+  assert.equal(await p.inputValue("#ask select"), "2");
+  const initial = await (await p.request.get(url + "api/state")).json();
+  const write = () =>
+    p.request.put(url + "api/state", {
+      data: initial,
+      headers: { "X-Central": "1" },
+    });
+  assert.equal((await write()).status(), 200);
+  assert.equal((await write()).status(), 409);
   assert.deepEqual(errors, []);
   console.log("Fluxos de interface verificados.");
 } finally {
