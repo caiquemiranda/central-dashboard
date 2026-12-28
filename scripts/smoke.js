@@ -41,6 +41,12 @@ try {
   for (const width of [1366, 390, 320]) {
     await p.setViewportSize({ width, height: 844 });
     await p.waitForSelector(".add");
+    const study = await p.locator("#study").boundingBox();
+    const quick = await p.locator("#quick").boundingBox();
+    const hero = await p.locator(".hero").boundingBox();
+    assert.ok(study.y >= hero.y + hero.height);
+    assert.ok(study.y + study.height <= quick.y);
+    assert.equal(study.width, hero.width);
     assert.equal(
       await p.evaluate(() => document.documentElement.scrollWidth),
       width,

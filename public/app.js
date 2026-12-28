@@ -134,14 +134,16 @@ function render() {
   const cols = Object.hasOwn(layouts, tab)
     ? layouts[tab]
     : [
-        ["quick", "ai", "study"],
+        ["quick", "ai"],
         ["tasks", "videos"],
         ["stocks", "posts"],
       ];
   $("#board").className = "cols" + cols.length;
-  $("#board").innerHTML = cols
-    .map((col) => "<div>" + col.map((k) => cards[k]).join("") + "</div>")
-    .join("");
+  $("#board").innerHTML =
+    (cols.length === 3 ? cards.study : "") +
+    cols
+      .map((col) => "<div>" + col.map((k) => cards[k]).join("") + "</div>")
+      .join("");
   const ai = $("#ai .body");
   if (ai && state.ai.length) {
     ai.insertAdjacentHTML(
