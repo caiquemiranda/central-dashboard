@@ -3,7 +3,10 @@ const cache = new Map();
 async function cached(key, seconds, load) {
   const now = Date.now();
   if (cache.get(key)?.until > now) return cache.get(key).value;
-  const value = load().catch(() => null);
+  const value = load().catch(() => {
+    if (cache.get(key)?.value === value) cache.delete(key);
+    return null;
+  });
   cache.set(key, { until: now + seconds * 1000, value });
   return value;
 }
@@ -67,7 +70,7 @@ export function recentVideos(items, now = Date.now()) {
       .slice(0, 5) ?? null
   );
 }
-async function videos(channel) {
+async function channelId(channel) {
   let id = channel;
   if (channel.startsWith("@")) {
     const page = await (
@@ -76,10 +79,45 @@ async function videos(channel) {
     id = page.match(/"externalId":"(UC[\w-]{22})"/)?.[1];
     if (!id) throw Error("Canal indisponível");
   }
+  return id;
+}
+async function videoFeed(id) {
   const xml = await (
     await request("https://www.youtube.com/feeds/videos.xml?channel_id=" + id)
   ).text();
   return parseVideos(xml);
+}
+export async function channelVideos(channel, db, now = Date.now()) {
+  const prior = db
+    ? await db
+        .prepare("SELECT * FROM youtube_cache WHERE channel=?")
+        .bind(channel)
+        .first()
+    : null;
+  const fromCache = () => recentVideos(JSON.parse(prior.items), now);
+  if (prior && now - prior.updated < 900000)
+    return { channel, items: fromCache() };
+  try {
+    const reuse = prior && now - prior.resolved < 7 * 86400000;
+    const id = reuse ? prior.channel_id : await channelId(channel);
+    const items = await videoFeed(id);
+    if (db)
+      await db
+        .prepare(
+          "INSERT OR REPLACE INTO youtube_cache (channel,channel_id,resolved,updated,items) VALUES (?,?,?,?,?)",
+        )
+        .bind(
+          channel,
+          id,
+          reuse ? prior.resolved : now,
+          now,
+          JSON.stringify(items),
+        )
+        .run();
+    return { channel, items: recentVideos(items, now) };
+  } catch {
+    return { channel, items: prior ? fromCache() : null, stale: true };
+  }
 }
 async function posts(profile, token) {
   const get = async (path) =>
@@ -109,7 +147,9 @@ export async function feed(type, s, token = process.env.X_BEARER_TOKEN) {
       s.channels.map(async (channel) => ({
         channel,
         items: recentVideos(
-          await cached("yt:" + channel, 900, () => videos(channel)),
+          await cached("yt:" + channel, 900, async () =>
+            videoFeed(await channelId(channel)),
+          ),
         ),
       })),
     );

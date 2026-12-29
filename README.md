@@ -34,22 +34,55 @@ Abra [o painel local](http://127.0.0.1:3270). Para encerrar o servidor, pression
 4. Em **Assistentes de IA**, clique em um ícone para entrar diretamente ou selecione o serviço, digite uma pergunta e use a seta. Para cadastrar outro, use **Adicionar link**. O botão **Configurar Muse** pede o endereço da plataforma escolhida.
 5. Pressione `/` para pesquisar no Google ou abrir uma URL completa. Use o ícone da lua para mudar o tema. O tema é salvo neste navegador.
 
+### Organização e privacidade
+
+Na tela inicial, selecione **Organizar** junto ao botão de tema. Arraste e solte os cartões, depois selecione **Salvar**. No computador, use a faixa superior e três colunas. Em telas de até 1050 pixels, ordene a lista separadamente. Com o teclado, use Tab para chegar ao cartão, as setas verticais para reordenar e as horizontais para mudar de coluna. **Restaurar padrão** só é aplicado depois de salvar.
+
+Na carteira importada, o olho oculta os totais, preços médios, custos, quantidades e distribuição. Ele mantém o preço unitário e a variação desde a compra em reais por unidade e em percentual, ordenados por símbolo. É uma preferência visual de cada navegador. Quem tem acesso à conta ainda pode exibir os dados. O percentual usa a cotação dividida pelo preço médio de compra, menos um, sem proventos. Se a posição for editada, o preço de referência passa a ser o custo dividido pela quantidade.
+
 ### Fontes e limitações
 
 | Cartão | Como configurar | Atualização com a aba visível |
 | --- | --- | --- |
-| Carteira | Até 30 símbolos do Yahoo Finance, como `PETR4.SA`, `AAPL` e `BTC-USD` | Consulta a cada 60 segundos |
+| Cotações sem posições | Até 30 símbolos do Yahoo Finance, como `PETR4.SA`, `AAPL` e `BTC-USD` | Consulta a cada 60 segundos |
 | YouTube | Até 20 identificadores `@canal` ou IDs iniciados por `UC`, um por linha | Consulta a cada 15 minutos |
 | X | Até 20 perfis e palavras-chave separadas por vírgula | Atalhos por padrão. Consulta horária com token |
 | Tarefas e preferências | Edição pelo painel | Grava ao salvar e verifica mudanças a cada 15 segundos ou ao retornar à aba |
 
 Os símbolos, perfis e canais iniciais são exemplos. A carteira acompanha preços e variação na moeda original. Os gráficos usam até 80 observações recentes em intervalos de 15 minutos. A variação usa o fechamento anterior ou o início da janela de cinco dias, indicado por `5d`. O rodapé mostra o horário da cotação mais antiga recebida. Os provedores podem atrasar, limitar ou interromper as respostas. Não há garantia de tempo real, integração com corretora ou cálculo de patrimônio.
 
-O YouTube mostra o vídeo mais recente de cada canal e permite expandir para até cinco por canal. A lista considera apenas publicações das últimas 360 horas, ordenadas da mais recente para a mais antiga. A consulta usa a data de publicação do feed público. Se o nome do canal falhar, tente o ID do canal.
+O YouTube mostra o vídeo mais recente de cada canal e permite expandir para até cinco por canal. A lista considera apenas publicações das últimas 360 horas, ordenadas da mais recente para a mais antiga. A consulta usa a data de publicação do feed público. O painel consulta cada canal separadamente. Na nuvem, o D1 guarda o último feed válido e reaplica o prazo mesmo durante falhas. Em instalações existentes, execute o comando de `youtube.sql` antes da atualização. Se o nome do canal falhar, tente o ID do canal.
 
 O X abre os perfis e uma busca combinada mesmo sem chave. Com `X_BEARER_TOKEN`, o servidor busca até cinco publicações por perfil, exclui respostas e repostagens e procura qualquer uma das palavras configuradas. A [API do X](https://docs.x.com/x-api/getting-started/pricing) pode gerar custos. O cache em memória pode ser reiniciado ou variar entre instâncias. Configure limites no provedor antes de ativar.
 
 O ChatGPT, Claude e Perplexity recebem a pergunta pela URL. A plataforma pode exigir login ou ignorar o preenchimento. A pergunta pode aparecer no histórico do navegador. No DeepSeek e nos outros destinos, o painel tenta copiar o texto e abre a página para você colar. O navegador precisa permitir novas abas e acesso à área de transferência. As perguntas permanecem na memória da página e não são gravadas no banco. Não cole segredos.
+
+## Carteira com cálculo diário
+
+Para acompanhar posições, use um CSV separado por ponto e vírgula com as colunas do relatório consolidado do Inter. O importador espera uma linha de cabeçalho, uma de resumo total e uma por ativo. Exemplo fictício com as nove primeiras colunas obrigatórias:
+
+```csv
+Tipo de registro;Grupo no Inter;Ativo;Classe;Quantidade em 01/01/2026;Preço médio;Custo em 01/01/2026;Participação;Saldo Inter em 02/01/2026
+Resumo;Total;;;;;100,00;;105,00
+Ativo;Brasil;ABCD3;Ação;2;50,00;100,00;;
+```
+
+Mantenha o arquivo fora do Git. Antes de importar, salve o perfil e exporte um backup. O importador substitui a lista de símbolos, preserva as demais preferências e confere se a soma dos custos coincide com o total. A modalidade local requer o servidor parado.
+
+```sh
+node scripts/import-inter.js arquivo.csv preview
+node scripts/import-inter.js arquivo.csv local
+```
+
+Para a nuvem, defina a variável de ambiente `DASH_ORIGIN` com a URL HTTPS do seu próprio Worker, sem barra final. Confira o destino antes de executar. O comando transmite apenas as posições, o saldo de referência e o estado atualizado do painel ao Worker autenticado.
+
+```sh
+node --env-file=data/access.env scripts/import-inter.js arquivo.csv cloud
+```
+
+A primeira consulta gera o resumo do dia. A partir do dia seguinte, o Worker calcula às 19h de Brasília (22h UTC). O servidor local atualiza na primeira consulta após esse horário. Uma nova consulta no mesmo dia reutiliza o resultado. A tabela `portfolio_days` mantém o histórico no D1, separado da exportação de preferências. Em caso de preços ausentes, o painel mantém o último cálculo completo. Confira a data exibida.
+
+O patrimônio é a soma dos valores por posição arredondados em centavos. As cotações brasileiras usam o sufixo `.SA`. Criptomoedas usam `-USD` e conversão pelo câmbio `BRL=X`. O resultado sem proventos compara a estimativa com o custo do CSV. A variação desde ontem compara resumos de dias consecutivos com as mesmas posições. A cotação pode ter atraso e o saldo do Inter é uma referência histórica. Compras, vendas e eventos que alteram quantidades precisam ser registrados pelo menu do cartão ou por nova importação. Alterações entram no próximo cálculo.
 
 ## Publique na Cloudflare
 
@@ -74,6 +107,8 @@ No arquivo `wrangler.json`, substitua `ID_DO_D1` pelo `database_id` retornado. M
 
 ```sh
 npx wrangler d1 execute central-dashboard --remote --file schema.sql --yes
+npx wrangler d1 execute central-dashboard --remote --file portfolio.sql --yes
+npx wrangler d1 execute central-dashboard --remote --file youtube.sql --yes
 node -e "const fs=require('node:fs');fs.mkdirSync('data',{recursive:true});fs.writeFileSync('data/access.env','DASH_PASSWORD='+require('node:crypto').randomBytes(24).toString('base64url'),{flag:'wx',mode:0o600})"
 ```
 

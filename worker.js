@@ -1,11 +1,19 @@
+import { daily } from "./portfolio.js";
 import { initial, valid } from "./model.js";
-import { feed } from "./sources.js";
+import { feed, channelVideos } from "./sources.js";
 
 const json = (body, status = 200) =>
   Response.json(body, { status, headers: { "Cache-Control": "no-store" } });
 const digest = (value) =>
   crypto.subtle.digest("SHA-256", new TextEncoder().encode(value));
 export default {
+  async scheduled(event, env) {
+    const row = await env.DB.prepare(
+      "SELECT data FROM dashboard WHERE id=1",
+    ).first();
+    const portfolio = JSON.parse(row?.data || "null")?.portfolio;
+    if (portfolio) await daily(env.DB, portfolio);
+  },
   async fetch(request, env) {
     const password = env.DASH_PASSWORD;
     if (!password || password.length < 16) return json({}, 503);
@@ -62,7 +70,20 @@ export default {
     ).first();
     const state = row.data ? JSON.parse(row.data) : initial;
     if (path === "/api/state") return json({ revision: row.revision, state });
-    if (["/api/stocks", "/api/videos", "/api/posts"].includes(path))
+    if (path === "/api/stocks" && state.portfolio)
+      return json({ daily: await daily(env.DB, state.portfolio) });
+    if (path === "/api/videos") {
+      const requested = new URL(request.url).searchParams.get("channel");
+      if (requested !== null && !state.channels.includes(requested))
+        return json({}, 400);
+      const channels = requested === null ? state.channels : [requested];
+      return json(
+        await Promise.all(
+          channels.map((channel) => channelVideos(channel, env.DB)),
+        ),
+      );
+    }
+    if (["/api/stocks", "/api/posts"].includes(path))
       return json(await feed(path.slice(5), state, env.X_BEARER_TOKEN || ""));
     return json({}, 404);
   },

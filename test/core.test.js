@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { initial, valid } from "../model.js";
-import { feed, parseVideos, recentVideos } from "../sources.js";
+import { channelVideos, feed, parseVideos, recentVideos } from "../sources.js";
 test("aceita preferências iniciais e tarefas com lista", () => {
   assert.ok(valid(initial));
   const task = {
@@ -51,4 +51,32 @@ test("limita vídeos a 15 dias mesmo no cache e na lista expandida", () => {
   assert.match(html, /Aula0/);
   assert.doesNotMatch(html, /Aula[134]/);
   assert.match(videos([{ items: [] }], false), /Nenhum vídeo recente/);
+});
+test("uma falha do YouTube conserva somente os vídeos ainda válidos", async (t) => {
+  const now = Date.now();
+  const record = {
+    channel_id: "UC" + "a".repeat(22),
+    updated: now - 901000,
+    resolved: now,
+    items: JSON.stringify([
+      { title: "Atual", published: now - 5000 },
+      { title: "Antigo", published: now - 16 * 86400000 },
+    ]),
+  };
+  const db = {
+    prepare: () => ({ bind: () => ({ first: async () => record }) }),
+  };
+  const requests = t.mock.method(globalThis, "fetch", async () => {
+    throw Error("offline");
+  });
+  const result = await channelVideos("@canal", db, now);
+  assert.equal(result.stale, true);
+  assert.deepEqual(
+    result.items.map((i) => i.title),
+    ["Atual"],
+  );
+  assert.equal(requests.mock.callCount(), 1);
+  record.updated = now;
+  assert.equal((await channelVideos("@canal", db, now)).items.length, 1);
+  assert.equal(requests.mock.callCount(), 1);
 });

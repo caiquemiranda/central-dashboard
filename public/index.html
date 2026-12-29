@@ -27,6 +27,13 @@
         </nav>
         <div class="tools">
           <button
+            id="arrange"
+            title="Organizar cartões"
+            aria-label="Organizar cartões"
+          >
+            <i data-lucide="panels-top-left"></i><span>Organizar</span>
+          </button>
+          <button
             id="theme"
             title="Alternar tema"
             aria-label="Alternar tema"
@@ -69,6 +76,20 @@
       <div id="board"></div>
     </main>
     <dialog><form id="editor"></form></dialog>
+    <dialog id="organizer" aria-labelledby="arrange-title">
+      <h2 id="arrange-title">Organizar cartões</h2>
+      <small
+        >Arraste e solte os cartões ou use as setas do teclado. A ordem é salva
+        para este tamanho de tela.</small
+      >
+      <div class="lanes"></div>
+      <small class="layout-note" role="alert"></small>
+      <footer>
+        <button id="restore-layout">Restaurar padrão</button
+        ><button id="cancel-layout">Cancelar</button
+        ><button id="save-layout" class="primary">Salvar</button>
+      </footer>
+    </dialog>
     <div id="toast" role="status"></div>
   </body>
 </html>

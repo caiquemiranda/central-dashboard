@@ -1,3 +1,4 @@
+import { organizer, defaults } from "./layout.js";
 import {
   esc,
   icon,
@@ -19,6 +20,19 @@ let db,
   busy = false,
   toastTimer;
 const responses = {};
+const narrow = matchMedia("(max-width:1050px)");
+narrow.onchange = () => {
+  if (state) render();
+};
+organizer({
+  labels,
+  icon,
+  getLayout: () => state?.layout,
+  commit: async (layout) => {
+    if (!state || busy) return false;
+    return save({ ...state, layout });
+  },
+});
 function icons() {
   lucide.createIcons();
 }
@@ -91,13 +105,14 @@ function tasks() {
  <button class="add" data-task="-1">${icon("plus")}Adicionar tarefa</button>`,
   );
 }
+let hiddenBalances = localStorage.getItem("hideBalances") === "true";
 function body(k) {
   const r = responses[k];
   if (!r) return "<small>Carregando…</small>";
   if (r.errorMessage)
     return '<button data-refresh="' + k + '">Tentar novamente</button>';
   return k === "stocks"
-    ? market(r)
+    ? market(r, state.portfolio, hiddenBalances)
     : k === "videos"
       ? videos(r, more)
       : posts(r, state);
@@ -122,28 +137,38 @@ function render() {
     cards[k] = panel(
       k,
       body(k),
-      k === "stocks"
-        ? button('data-refresh="stocks"', "Atualizar cotações", "refresh-cw")
-        : "",
+      k === "stocks" && state.portfolio
+        ? button(
+            'id="privacy"',
+            hiddenBalances ? "Mostrar saldo" : "Ocultar saldo",
+            hiddenBalances ? "eye-off" : "eye",
+          )
+        : k === "stocks"
+          ? button('data-refresh="stocks"', "Atualizar cotações", "refresh-cw")
+          : "",
     );
   const layouts = {
     tarefas: [["tasks"]],
     estudos: [["study", "ai"], ["videos"]],
     carteira: [["stocks"]],
   };
-  const cols = Object.hasOwn(layouts, tab)
-    ? layouts[tab]
-    : [
-        ["quick", "ai"],
-        ["tasks", "videos"],
-        ["stocks", "posts"],
-      ];
-  $("#board").className = "cols" + cols.length;
-  $("#board").innerHTML =
-    (cols.length === 3 ? cards.study : "") +
-    cols
-      .map((col) => "<div>" + col.map((k) => cards[k]).join("") + "</div>")
-      .join("");
+  const home = !Object.hasOwn(layouts, tab);
+  const layout = state.layout || defaults;
+  const cols = home ? layout.desktop.slice(1) : layouts[tab];
+  const board = $("#board");
+  board.className = "cols" + cols.length;
+  const row = (keys) => keys.map((k) => cards[k]).join("");
+  if (home && narrow.matches) {
+    board.innerHTML = row(layout.mobile[0]);
+  } else {
+    board.innerHTML =
+      (home
+        ? layout.desktop[0]
+            .map((k) => '<div class="wide">' + cards[k] + "</div>")
+            .join("")
+        : "") + cols.map((col) => "<div>" + row(col) + "</div>").join("");
+  }
+  $("#arrange").hidden = !home;
   const ai = $("#ai .body");
   if (ai && state.ai.length) {
     ai.insertAdjacentHTML(
@@ -216,8 +241,55 @@ function render() {
 }
 const source = { stocks: "stocks", videos: "channels", posts: "profiles" };
 const version = (k) =>
-  JSON.stringify([state[source[k]], k === "posts" ? state.keywords : ""]);
+  JSON.stringify([
+    state[source[k]],
+    k === "posts" ? state.keywords : k === "stocks" ? state.portfolio : "",
+  ]);
+let videoSequence = 0;
+async function refreshVideos(retry = true) {
+  const run = ++videoSequence;
+  const channels = [...state.channels];
+  const rows = channels.map(
+    (channel) =>
+      responses.videos?.find?.((r) => r.channel === channel) || {
+        channel,
+        pending: true,
+      },
+  );
+  const show = () => {
+    if (run !== videoSequence) return;
+    responses.videos = rows;
+    const node = $("#videos .body");
+    if (node) {
+      node.innerHTML = body("videos");
+      icons();
+    }
+  };
+  show();
+  await Promise.all(
+    channels.map(async (channel, i) => {
+      try {
+        const response = await fetch(
+          "/api/videos?channel=" + encodeURIComponent(channel),
+          { signal: AbortSignal.timeout(20000) },
+        );
+        if (!response.ok) throw Error();
+        const row = (await response.json()).find((r) => r.channel === channel);
+        if (!Array.isArray(row?.items)) throw Error();
+        rows[i] = row;
+      } catch {
+        rows[i] = { channel, items: rows[i].items || null, stale: true };
+      }
+      show();
+    }),
+  );
+  if (retry && rows.some((r) => r.stale))
+    setTimeout(() => {
+      if (run === videoSequence && !document.hidden) refreshVideos(false);
+    }, 3500);
+}
 async function refresh(k) {
+  if (k === "videos") return refreshVideos();
   const before = version(k);
   const target = $("#" + k + " .body");
   target?.classList.add("loading");
@@ -245,7 +317,11 @@ function receive(next) {
       version(k) !==
         JSON.stringify([
           next.state[source[k]],
-          k === "posts" ? next.state.keywords : "",
+          k === "posts"
+            ? next.state.keywords
+            : k === "stocks"
+              ? next.state.portfolio
+              : "",
         ]),
   );
   db = next;
@@ -255,12 +331,12 @@ function receive(next) {
   changed.forEach(refresh);
 }
 async function sync() {
-  if (dialog.open || busy || document.hidden) return;
+  if ($("dialog[open]") || busy || document.hidden) return;
   try {
     const r = await fetch("/api/state");
     if (!r.ok) throw Error();
     const next = await r.json();
-    if (!dialog.open && !busy && (!db || db.revision < next.revision))
+    if (!$("dialog[open]") && !busy && (!db || db.revision < next.revision))
       receive(next);
   } catch {
     notice("Servidor indisponível. Tentando reconectar…");
@@ -284,6 +360,7 @@ async function save(next) {
     if (!r.ok) throw Error();
     receive(await r.json());
     dialog.close();
+    return true;
   } catch (e) {
     render();
     const message =
@@ -347,6 +424,62 @@ function editTask(i) {
 }
 function edit(k) {
   const next = structuredClone(state);
+  if (k === "stocks" && state.portfolio) {
+    const lines = state.portfolio.positions
+      .map((r) =>
+        [
+          r.symbol,
+          r.quantity.toString().replace(".", ","),
+          (r.cost / 100).toFixed(2).replace(".", ","),
+          r.category,
+        ].join("; "),
+      )
+      .join("\n");
+    modal(
+      "Posições da carteira",
+      '<label>Símbolo, quantidade, custo total em reais e classe. Separe os campos com ponto e vírgula.<textarea name="positions" rows="12" required>' +
+        esc(lines) +
+        "</textarea></label><small>Use .SA para ativos brasileiros e -USD para cripto. As mudanças entram no próximo cálculo diário.</small>",
+      (v) => {
+        const positions = v.positions
+          .split(/\r?\n/)
+          .filter((l) => l.trim())
+          .map((l) => {
+            const parts = l.split(";").map((x) => x.trim());
+            if (parts.length !== 4) throw Error("Use quatro campos por linha.");
+            const [symbol, qty, cost, category] = parts;
+            return {
+              symbol: symbol.toUpperCase(),
+              quantity: Number(qty.replace(",", ".")),
+              cost: Math.round(Number(cost.replace(",", ".")) * 100),
+              category,
+            };
+          });
+        next.portfolio.averages = Object.fromEntries(
+          Object.entries(state.portfolio.averages || {}).filter(([symbol]) => {
+            const old = state.portfolio.positions.find(
+              (p) => p.symbol === symbol,
+            );
+            return positions.some(
+              (p) =>
+                p.symbol === symbol &&
+                p.cost === old?.cost &&
+                p.quantity === old?.quantity,
+            );
+          }),
+        );
+        next.portfolio.positions = positions;
+        if (
+          JSON.stringify(positions) !==
+          JSON.stringify(state.portfolio.positions)
+        )
+          delete next.portfolio.asOf;
+        next.stocks = positions.map((r) => r.symbol);
+        save(next);
+      },
+    );
+    return;
+  }
   if (k === "config") {
     modal(
       labels[k],
@@ -473,6 +606,12 @@ document.addEventListener("click", (e) => {
   if (!b || !state || busy) return;
   if (b.dataset.edit) edit(b.dataset.edit);
   if (b.dataset.task) editTask(Number(b.dataset.task));
+  if (b.id === "privacy") {
+    hiddenBalances = !hiddenBalances;
+    localStorage.setItem("hideBalances", String(hiddenBalances));
+    render();
+    $("#privacy")?.focus({ preventScroll: true });
+  }
   if (b.dataset.refresh) refresh(b.dataset.refresh);
   if (b.id === "more") {
     more = !more;
@@ -490,7 +629,17 @@ window.onhashchange = () => {
   if (state) render();
   scrollTo(0, 0);
 };
-document.addEventListener("visibilitychange", sync);
+document.addEventListener("visibilitychange", () => {
+  sync();
+  if (!document.hidden && state?.portfolio) refresh("stocks");
+});
+window.addEventListener("storage", (e) => {
+  if (e.key === "hideBalances" && state) {
+    hiddenBalances = e.newValue === "true";
+    render();
+  }
+});
+let lastCheck = 0;
 setInterval(sync, 15000);
 for (const [k, delay] of Object.entries({
   stocks: 60,
@@ -498,7 +647,13 @@ for (const [k, delay] of Object.entries({
   posts: 3600,
 }))
   setInterval(() => {
-    if (state && !document.hidden) refresh(k);
+    if (!state || document.hidden) return;
+    if (k === "stocks" && state.portfolio) {
+      const now = new Date();
+      if (now.getUTCHours() !== 22 || lastCheck === now.getUTCDate()) return;
+      lastCheck = now.getUTCDate();
+    }
+    refresh(k);
   }, delay * 1000);
 sync();
 document.addEventListener(

@@ -333,12 +333,12 @@ h2 svg {
   background: #f4f6f5;
   color: #111;
 }
-#board.cols3 > #study {
+#board.cols3 #study {
   grid-column: 1 / -1;
   order: 0;
   padding-block: 12px 15px;
 }
-#board.cols3 > #study .heading {
+#board.cols3 #study .heading {
   margin-bottom: 4px;
 }
 #study .shortcuts {
@@ -739,30 +739,6 @@ footer {
   .cols3 > div {
     display: contents;
   }
-  #quick {
-    order: 1;
-  }
-  #tasks {
-    order: 2;
-  }
-  #ai {
-    order: 3;
-  }
-  #stocks {
-    order: 4;
-  }
-  #study {
-    order: 5;
-  }
-  #videos {
-    order: 6;
-  }
-  #posts {
-    order: 7;
-  }
-  nav a {
-    padding: 10px 8px;
-  }
   nav {
     gap: 0;
   }
@@ -940,4 +916,342 @@ time {
 }
 #videos .period {
   margin: -8px 0 14px;
+}
+.wallet strong {
+  display: block;
+  font-size: 29px;
+  letter-spacing: -1px;
+  margin: 4px 0;
+  font-weight: 680;
+}
+.returns,
+.wallet > small,
+.breakdown > div {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.wallet > small svg {
+  width: 14px;
+  height: 14px;
+}
+.returns {
+  font-size: 14px;
+  font-weight: 590;
+}
+.returns small {
+  font-weight: 400;
+}
+.wallet .negative {
+  color: #cf464b;
+}
+[data-theme="dark"] .wallet .negative {
+  color: #ff9696;
+}
+.wallet .positive {
+  color: var(--green);
+}
+.basis,
+.holding {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.basis {
+  margin: 18px 0;
+}
+.basis b,
+.holding b {
+  display: block;
+  margin: 3px 0;
+}
+.distribution {
+  height: 10px;
+  border-radius: 8px;
+  overflow: hidden;
+  display: flex;
+}
+.breakdown {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px 18px;
+  margin: 15px 0 18px;
+  font-size: 12px;
+}
+.breakdown > div {
+  overflow-wrap: anywhere;
+}
+.breakdown i {
+  height: 9px;
+  width: 9px;
+  border-radius: 50%;
+}
+.breakdown b {
+  margin-left: auto;
+}
+.holdings {
+  margin-top: 20px;
+  border-top: 1px solid var(--line);
+}
+.holding {
+  padding: 11px 0;
+  border-bottom: 1px solid var(--line);
+}
+.holding > div:last-child {
+  text-align: right;
+}
+.holdings > small {
+  margin-top: 10px;
+}
+@media (max-width: 380px) {
+  .breakdown {
+    gap: 10px 12px;
+  }
+  .holding {
+    font-size: 13px;
+  }
+}
+.quotes .holding {
+  align-items: center;
+  padding: 7px 0;
+  font-variant-numeric: tabular-nums;
+}
+.quotes .holding:last-child {
+  border-bottom: 0;
+}
+#privacy {
+  color: var(--green);
+}
+#board .wide {
+  grid-column: 1/-1;
+}
+#board .wide .panel {
+  min-width: 0;
+}
+#board .wide .tasks {
+  max-height: 380px;
+}
+#board .wide .shortcuts:not(#study .shortcuts) {
+  grid-template-columns: repeat(auto-fit, minmax(90px, 1fr));
+}
+#board .wide .video img {
+  max-width: 165px;
+}
+#arrange[hidden] {
+  display: none;
+}
+#arrange {
+  font-size: 13px;
+  gap: 6px;
+  padding: 0 5px;
+}
+#organizer {
+  width: min(94%, 900px);
+  padding: 22px;
+  overflow: hidden;
+}
+#organizer[open] {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+#organizer footer {
+  gap: 10px;
+  margin: 0;
+}
+#organizer .primary {
+  margin-left: 0;
+}
+#restore-layout {
+  margin-right: auto;
+  color: var(--green);
+}
+.lanes {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+  overflow: auto;
+  overscroll-behavior: contain;
+  min-height: 0;
+  padding: 3px;
+}
+.lane {
+  background: var(--soft);
+  border: 1px dashed var(--line);
+  border-radius: 12px;
+  padding: 11px 10px 20px;
+  min-height: 90px;
+  position: relative;
+}
+.lane:first-child {
+  grid-column: 1/-1;
+}
+.lane small {
+  font-weight: 600;
+}
+.lane button,
+.floating-card {
+  background: var(--card);
+  border: 1px solid var(--line);
+  color: var(--ink);
+  margin-top: 9px;
+  width: 100%;
+  padding: 11px 6px;
+  justify-content: start;
+  font-weight: 540;
+  touch-action: none;
+  cursor: grab;
+  text-align: left;
+  user-select: none;
+}
+.lane button svg {
+  color: var(--green);
+  pointer-events: none;
+}
+.lane .moving {
+  opacity: 0.28;
+}
+.lane.over {
+  border-color: var(--green);
+  background: var(--light);
+}
+.lane .before {
+  box-shadow: 0 -4px var(--green);
+}
+.lane.end:after {
+  position: absolute;
+  content: "";
+  bottom: 8px;
+  left: 10px;
+  right: 10px;
+  height: 3px;
+  background: var(--green);
+  border-radius: 2px;
+}
+.floating-card {
+  position: absolute;
+  left: 0;
+  top: 0;
+  margin: 0;
+  pointer-events: none;
+  max-width: 220px;
+  padding: 13px 15px;
+  border-color: var(--green);
+  box-shadow: 0 6px 24px #143a3026;
+  border-radius: 9px;
+  z-index: 4;
+}
+#organizer:has(.stack) {
+  width: min(94%, 480px);
+}
+.lanes.stack {
+  display: block;
+}
+@media (max-width: 1050px) {
+  #arrange span {
+    display: none;
+  }
+  #board.cols3 #study {
+    grid-column: 1/-1;
+  }
+}
+@media (max-width: 580px) {
+  #organizer {
+    padding: 14px;
+  }
+  #organizer footer button {
+    font-size: 12px;
+  }
+  #organizer .primary {
+    padding: 10px;
+  }
+  .lane button {
+    margin-top: 6px;
+    padding: 9px;
+  }
+}
+@media (max-width: 365px) {
+  .brand {
+    font-size: 18px;
+    gap: 5px;
+  }
+  .tools {
+    gap: 2px;
+  }
+  #avatar {
+    margin-left: 0;
+  }
+}
+.wallet .quotes {
+  margin-top: 15px;
+}
+.quotes .holding,
+.quotes .quote-labels {
+  display: grid;
+  grid-template-columns: minmax(52px, 1fr) minmax(92px, 1.45fr) minmax(
+      100px,
+      1.55fr
+    );
+  gap: 3px;
+  text-align: right;
+  align-items: center;
+}
+.quotes .holding > :first-child,
+.quote-labels > :first-child {
+  text-align: left;
+}
+.quote-labels {
+  padding: 5px 0;
+  border-bottom: 1px solid var(--line);
+  font-size: 11px;
+}
+.quotes .holding {
+  font-size: 13px;
+}
+.holding .price-change {
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+.wallet .neutral {
+  color: var(--mute);
+}
+.wallet .negative {
+  color: #c43440;
+}
+[data-theme="dark"] .wallet .negative {
+  color: #ff9299;
+}
+@media (max-width: 365px) {
+  .quotes .holding,
+  .holding .price-change {
+    font-size: 12px;
+  }
+}
+.unit-diff {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.quotes .unit-diff {
+  display: grid;
+  gap: 1px;
+}
+.unit-diff .amount-change {
+  font-size: 12px;
+  font-weight: 520;
+  white-space: nowrap;
+}
+.quotes .unit-diff b {
+  margin: 0;
+}
+.quotes .holding > span {
+  white-space: nowrap;
+}
+@media (max-width: 365px) {
+  .unit-diff .amount-change {
+    font-size: 11px;
+  }
 }

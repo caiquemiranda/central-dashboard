@@ -99,7 +99,87 @@ function sparkline(values) {
     .join(" ");
   return `<svg viewBox="0 0 90 32" preserveAspectRatio="none"><polyline points="${points}" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/></svg>`;
 }
-export function market(rows) {
+const brl = (c) =>
+  (c / 100).toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
+const signed = (c) => (c > 0 ? "+" : "") + brl(c);
+const pct = (x) =>
+  (100 * x).toLocaleString("pt-BR", {
+    maximumFractionDigits: 2,
+    minimumFractionDigits: 2,
+  }) + "%";
+const dateBR = (s) => s.split("-").reverse().join("/");
+const shortTime = (ms) =>
+  new Date(ms).toLocaleString("pt-BR", {
+    timeZone: "America/Sao_Paulo",
+    day: "2-digit",
+    month: "2-digit",
+    hour: "2-digit",
+    minute: "2-digit",
+  });
+const tint = (n) => (n < 0 ? "negative" : n > 0 ? "positive" : "neutral");
+function average(row, p) {
+  const current = p.positions?.find((x) => x.symbol === row.symbol);
+  const same = current?.cost === row.cost && current?.quantity === row.quantity;
+  return (same && p.averages?.[row.symbol]) || row.cost / 100 / row.quantity;
+}
+function change(row, p) {
+  const diff = row.price / average(row, p) - 1;
+  const rate = Math.abs(diff) < 0.00005 ? 0 : diff;
+  const cents = Math.round(row.price * 100) - Math.round(average(row, p) * 100);
+  return `<span class="unit-diff ${tint(rate)}"><b class="price-change ${tint(rate)}">${rate > 0 ? "+" : ""}${pct(rate)}</b><span class="amount-change">${signed(cents)}</span></span>`;
+}
+function quotes(d, p) {
+  return (
+    '<div class="quotes"><small>Variação por unidade desde a compra</small><small class="quote-labels"><span>Ativo</span><span>Cotação</span><span>Variação</span></small>' +
+    [...d.rows]
+      .sort((a, b) => a.symbol.localeCompare(b.symbol))
+      .map((r) =>
+        link(
+          "https://finance.yahoo.com/quote/" +
+            encodeURIComponent(r.symbol) +
+            "/",
+          `<b>${esc(r.symbol.replace(/\.SA$|-USD$/, ""))}</b><span>${brl(r.price * 100)}</span>${change(r, p)}`,
+          "holding",
+        ),
+      )
+      .join("") +
+    "</div>"
+  );
+}
+function summary(d, p) {
+  if (!d)
+    return '<small>Resumo indisponível. Aguardando todas as cotações.</small><button data-refresh="stocks">Consultar resumo</button>';
+  const full = location.hash === "#carteira";
+  const pending = JSON.stringify(d.positions) !== JSON.stringify(p.positions);
+  const colors = ["#138764", "#6289d6", "#dd9e3e", "#996bc0", "#cb6978"];
+  const r = p.reference;
+  return `<div class="wallet">
+ <small>Patrimônio estimado</small>
+ <strong>${brl(d.total)}</strong>
+ <div class="returns ${tint(d.gain)}">${signed(d.gain)} · ${pct(d.rate)} <small>sem proventos</small></div>
+ <div class="basis"><div><small>Custo total</small><b>${brl(d.cost)}</b></div><div><small>Desde ontem</small><b class="${d.delta === null ? "" : tint(d.delta)}">${d.delta === null ? "—" : signed(d.delta)}</b></div></div>
+ <div class="distribution" aria-hidden="true">${d.allocation.map((a, i) => `<span style="width:${100 * a.weight}%;background:${colors[i % 5]}"></span>`).join("")}</div>
+ <div class="breakdown">${d.allocation.map((a, i) => `<div><i style="background:${colors[i % 5]}"></i>${esc(a.category)} <b>${pct(a.weight)}</b></div>`).join("")}</div>
+ <small>${icon("clock-3")} ${shortTime(d.calculatedAt)} · Diário às 19h (Brasília)</small>
+ ${pending ? "<small>Alterações nas posições entram no próximo cálculo.</small>" : ""}
+ ${
+   full
+     ? `<div class="holdings"><h3>${d.rows.length} ativos</h3><small>Variação por unidade sobre o preço médio de compra</small>
+ ${d.rows.map((row) => link("https://finance.yahoo.com/quote/" + encodeURIComponent(row.symbol) + "/", `<div><b>${esc(row.symbol.replace(/\.SA$|-USD$/, ""))}</b><small>${row.quantity.toLocaleString("pt-BR", { maximumFractionDigits: 12 })} × ${brl(row.price * 100)}</small><small>Preço médio ${brl(average(row, p) * 100)}</small>${change(row, p)}</div><div><b>${brl(row.value)}</b><small class="${tint(row.gain)}">Posição ${signed(row.gain)}</small></div>`, "holding")).join("")}
+ <small>Cotação mais antiga em ${shortTime(Math.min(...d.rows.map((r) => r.time)) * 1000)}. Cripto convertida de dólar para real. Preços sujeitos a atraso.</small>
+ ${p.asOf ? `<small>Quantidades informadas em ${dateBR(p.asOf)}. A estimativa pressupõe que as posições foram mantidas.</small>` : ""}
+ ${r ? `<small>Saldo informado pelo Inter em ${dateBR(r.date)} · ${brl(r.cents)}</small>` : ""}
+ <small>A comparação diária exige dois dias consecutivos com as mesmas posições.</small></div>`
+     : `${quotes(d, p)}<a class="out" href="#carteira">Ver ${d.rows.length} ativos ${icon("arrow-right")}</a>`
+ }
+ </div>`;
+}
+export function market(rows, p, hidden = false) {
+  if (p && hidden && rows.daily) {
+    const d = rows.daily;
+    return `<div class="wallet"><small>Cotações em reais · ${shortTime(d.calculatedAt)}</small>${quotes(d, p)}</div>`;
+  }
+  if (p) return summary(rows.daily, p);
   const times = rows.filter((r) => r.time).map((r) => r.time);
   return (
     rows
@@ -136,7 +216,19 @@ export function videos(rows, more, now = Date.now()) {
   const items = groups
     .flatMap((group) => (more ? group : group.slice(0, 1)))
     .sort((a, b) => b.published - a.published);
-  const failed = rows.filter((r) => !r.items).map((r) => esc(r.channel));
+  const pending = rows.some((r) => r.pending);
+  const failed = rows.filter((r) => !r.pending && (r.stale || !r.items));
+  const fallback = failed
+    .map((r) =>
+      link(
+        "https://www.youtube.com/" +
+          (r.channel.startsWith("@") ? "" : "channel/") +
+          encodeURI(r.channel) +
+          "/videos",
+        esc(r.channel) + " ↗",
+      ),
+    )
+    .join(", ");
   return (
     '<small class="period">Últimos 15 dias</small>' +
     items
@@ -148,11 +240,12 @@ export function videos(rows, more, now = Date.now()) {
         ),
       )
       .join("") +
-    (!items.length && failed.length < rows.length
+    (pending ? "<small>Atualizando canais…</small>" : "") +
+    (!pending && !items.length && failed.length < rows.length
       ? "<p>Nenhum vídeo recente.</p>"
       : "") +
     (failed.length
-      ? "<small>Não foi possível consultar " + failed.join(", ") + ".</small>"
+      ? `<small>Não foi possível atualizar ${fallback}. ${failed.some((r) => r.items?.length) ? "Exibindo os últimos vídeos disponíveis." : ""}</small><button data-refresh="videos">Tentar novamente</button>`
       : "") +
     (groups.some((g) => g.length > 1)
       ? `<button id="more">${more ? "Mostrar menos" : "Mais vídeos"} ${icon(more ? "chevron-up" : "chevron-down")}</button>`

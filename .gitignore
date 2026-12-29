@@ -12,3 +12,4 @@ dist/
 wrangler.json
 .dev.vars*
 central.json
+Carteira_Inter_*.csv
